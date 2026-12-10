@@ -1,0 +1,7 @@
+.*
+!.gitignore
+!.gitattributes
+!.github/
+*.db
+invite.txt
+__pycache__
