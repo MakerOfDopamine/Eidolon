@@ -4,10 +4,11 @@ import sqlite3
 import json
 import os
 import time
+import importlib
+import bot_back
 from player import Player
 from embeds import StartMessage
 from dataclasses import asdict
-from util import formatTime
 
 intents = discord.Intents.default()
 client = discord.Client(intents=intents)
@@ -19,43 +20,13 @@ def get_new_player(user: discord.User):
     return Player(user.name, user.id)
 
 def check_exists(uid):
-    global db, cached_players
-    if uid not in cached_players:
-        value = db.execute(
-            """
-            SELECT data FROM players WHERE user_id = ? LIMIT 1           
-            """, (uid, )
-        ).fetchone()
-        if len(value) > 0:
-            print(type(json.loads(value[0])))
-            value = Player.from_dict(json.loads(value[0]))
-    else:
-        value = cached_players[uid]
-    
-    return value
+    return bot_back.check_exists(uid)
 
 def save(uid, data):
-    print(uid, data)
-    db.execute(
-        """
-        INSERT INTO players (user_id, data) VALUES (?,?)
-        """,
-        (uid, json.dumps(data))
-    )
-    db.commit()
+    return bot_back.save(uid, data)
 
 def update_last_checked(uid, t = 0):
-    if check_exists(uid) is None:
-        return
-
-    if t == 0: t = time.time()
-    db.execute(
-        """
-        INSERT INTO players (last) VALUES (?) WHERE user_id = ?
-        """,
-        (t, uid)
-    )
-    db.commit()
+    return bot_back.update_last_checked(uid, t=t)
 
 @client.event
 async def on_ready():
@@ -64,9 +35,8 @@ async def on_ready():
 # discord can I *please* get my commands to Show Up
 @client.event
 async def setup_hook():
-    pass
-    #cmd_tree.copy_global_to(guild=testing_server)
-    #await cmd_tree.sync(guild=testing_server)
+    cmd_tree.copy_global_to(guild=testing_server)
+    await cmd_tree.sync(guild=testing_server)
 
 @client.event
 async def on_message(message):
@@ -75,21 +45,7 @@ async def on_message(message):
     
 @cmd_tree.command(name="collect", description="[testing for now]")
 async def collect(interaction: discord.Interaction):
-    global db
-    value = db.execute(
-        """
-        SELECT last_connect FROM players WHERE user_id = ? LIMIT 1           
-        """, (interaction.user.id, )
-    ).fetchone()[0]
-    
-    time_elapsed = time.time() - value
-    db.execute(
-        """
-        INSERT OR REPLACE INTO players (last_connect) VALUES (?)
-        """, (time.time(),)
-    )
-    db.commit()
-    await interaction.response.send_message(f"The last time you ran this command was {formatTime(time_elapsed)} ago")
+    return await bot_back._collect(interaction)
 
 @cmd_tree.command(name="status", description="Check your player status. (testing for now)")
 async def status(interaction: discord.Interaction):
@@ -98,8 +54,8 @@ async def status(interaction: discord.Interaction):
     if value is None:
         await interaction.response.send_message("You don't have a profile yet! Create one with /start")
     else:
-        cached_players[interaction.user.id] = value
-        await interaction.response.send_message(f"Your base stats: {value.stats_base}")
+        cached_rows[interaction.user.id] = value
+        await interaction.response.send_message(f"Your base stats: {value[2].stats_base}")
 
 @cmd_tree.command(name="reroll", description="Reroll your stats. (testing for now)")        
 async def reroll(interaction: discord.Interaction):
@@ -109,27 +65,35 @@ async def reroll(interaction: discord.Interaction):
     if value is None:
         await interaction.response.send_message("You don't have a profile yet! Create one with /start")
     else:
-        value.roll_stats_base()
-        cached_players[interaction.user.id] = value
-        save(interaction.user.id, json.dumps(asdict(cached_players[interaction.user.id])))
-        await interaction.response.send_message(f"Rerolled stats! Your new base stats: {value.stats_base}")
+        value[2].roll_stats_base()
+        cached_rows[interaction.user.id] = value
+        save(interaction.user.id, json.dumps(asdict(cached_rows[interaction.user.id][2])))
+        await interaction.response.send_message(f"Rerolled stats! Your new base stats: {value[2].stats_base}")
 
 @cmd_tree.command(name="start", description="Create a profile.")
 async def create_profile(interaction: discord.Interaction):
-    global db
-    exists = check_exists(interaction.user.id) is not None
-    if exists:
-        await interaction.response.send_message("You already have a profile!")
-    else:
-        save(interaction.user.id, asdict(Player(interaction.user.name, interaction.user.id)))
-        update_last_checked(interaction.user.id)
-        db.commit()
-        
-        await interaction.response.send_message("meow mrrp uwu")
+    return await bot_back.create_profile(interaction)
 
 @cmd_tree.command(name="debug", description="debug command (does random stuff depending on what i'm testing)")
 async def debug(interaction: discord.Interaction):
     await interaction.response.send_message(embed=StartMessage())
+    
+@cmd_tree.command(name="reload", description="Reloads the bot.")
+async def reload(interaction: discord.Interaction):
+    print(interaction.user.id)
+    if interaction.user.id == 777310537036857394:
+        importlib.reload(bot_back)
+        await interaction.response.send_message("Successfully reloaded the bot.")
+
+
+###################################################
+#                                                 #
+#                                                 #
+#                                                 #
+#                                                 #
+#                                                 #
+#                                                 #
+###################################################
 
 db = sqlite3.connect("eidolon.db")
 db.execute(
@@ -142,7 +106,7 @@ db.execute(
     """
 )
 
-cached_players = {}
+cached_rows: dict[int, tuple[int, float, Player]] = {}
 dotenv.load_dotenv(".env")
 client.setup_hook = setup_hook
 client.run(os.environ["DISCORD_TOKEN"])
