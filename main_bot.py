@@ -91,7 +91,6 @@ db.execute(
     """
 )
 
-cached_rows: dict[int, tuple[int, float, Player]] = {}
 dotenv.load_dotenv(".env")
 client.setup_hook = setup_hook
 client.run(os.environ["DISCORD_TOKEN"])

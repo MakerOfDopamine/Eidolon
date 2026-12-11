@@ -67,8 +67,7 @@ async def status(interaction: discord.Interaction):
     if value is None:
         await interaction.response.send_message("You don't have a profile yet! Create one with /start")
     else:
-        print(value[2])
-        await interaction.response.send_message(f"Your base stats: {value[2].stats_base}")
+        await interaction.response.send_message(embed=embeds.Status(value[2]))
 
 async def reroll(interaction: discord.Interaction):
     global db, cached_players
@@ -80,7 +79,7 @@ async def reroll(interaction: discord.Interaction):
         value[2].roll_stats_base()
         cached_rows[interaction.user.id] = value
         save(interaction.user.id, cached_rows[interaction.user.id][2])
-        await interaction.response.send_message(f"Rerolled stats! Your new base stats: {value[2].stats_base}")
+        await interaction.response.send_message(embed=embeds.Status(value[2], title="Rerolled your stats!"))
 
 async def create_profile(interaction: discord.Interaction):
     global db
@@ -111,3 +110,11 @@ db.execute(
     )
     """
 )
+
+# manually check for columns that have been added because sqlite is an ass and doesn't let you dynamically update
+cols: list[str] = [c[1] for c in db.execute("PRAGMA table_info(players)").fetchall()]
+rows_to_modify: list[tuple[str, str]] = []
+for i in rows_to_modify:
+    if i[0] not in cols:
+        db.execute("ALTER TABLE players ADD ? ?", (i[0], i[1]))
+db.commit()
