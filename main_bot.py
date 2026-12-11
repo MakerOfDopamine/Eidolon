@@ -6,8 +6,8 @@ import os
 import time
 import importlib
 import bot_back
+import embeds
 from player import Player
-from embeds import StartMessage
 from dataclasses import asdict
 
 intents = discord.Intents.default()
@@ -45,30 +45,15 @@ async def on_message(message):
     
 @cmd_tree.command(name="collect", description="[testing for now]")
 async def collect(interaction: discord.Interaction):
-    return await bot_back._collect(interaction)
+    return await bot_back.collect(interaction)
 
 @cmd_tree.command(name="status", description="Check your player status. (testing for now)")
 async def status(interaction: discord.Interaction):
-    value = check_exists(interaction.user.id)
-    
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
-        cached_rows[interaction.user.id] = value
-        await interaction.response.send_message(f"Your base stats: {value[2].stats_base}")
+    return await bot_back.status(interaction)
 
 @cmd_tree.command(name="reroll", description="Reroll your stats. (testing for now)")        
 async def reroll(interaction: discord.Interaction):
-    global db, cached_players
-    value = check_exists(interaction.user.id)
-    
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
-        value[2].roll_stats_base()
-        cached_rows[interaction.user.id] = value
-        save(interaction.user.id, json.dumps(asdict(cached_rows[interaction.user.id][2])))
-        await interaction.response.send_message(f"Rerolled stats! Your new base stats: {value[2].stats_base}")
+   return await bot_back.reroll(interaction)
 
 @cmd_tree.command(name="start", description="Create a profile.")
 async def create_profile(interaction: discord.Interaction):
@@ -76,15 +61,15 @@ async def create_profile(interaction: discord.Interaction):
 
 @cmd_tree.command(name="debug", description="debug command (does random stuff depending on what i'm testing)")
 async def debug(interaction: discord.Interaction):
-    await interaction.response.send_message(embed=StartMessage())
+    return await bot_back.debug(interaction)
     
 @cmd_tree.command(name="reload", description="Reloads the bot.")
 async def reload(interaction: discord.Interaction):
     print(interaction.user.id)
     if interaction.user.id == 777310537036857394:
         importlib.reload(bot_back)
+        importlib.reload(embeds)
         await interaction.response.send_message("Successfully reloaded the bot.")
-
 
 ###################################################
 #                                                 #
