@@ -8,7 +8,8 @@ class BasicMessage(discord.Embed):
         self.description = description
 
 STATUS_STRING = """
-
+Your current statuses are listed below. 
+- STR: Affects 
 """
 
 class Status(discord.Embed):
@@ -24,8 +25,23 @@ class Status(discord.Embed):
         self.add_field(name="WIS", value=player.stats_base[4])
         self.add_field(name="CHA", value=player.stats_base[5])
 
-class Camp(discord.Embed):
-    def __init__(self, title: str = "Base Camp", description: str = "If you see this I left an uninitialized value somewhere"):
-        super().__init__(title=title, description=description, color=discord.Color.orange())
+class Camp(discord.ui.View):
+    def __init__(self, owner: int):
+        super().__init__(timeout=60)
         
-        self.title
+        self.owner = owner
+        
+            
+    async def interaction_check(self, interaction: discord.Interaction):
+        if self.owner == interaction.user.id:
+            print("Hello")
+                
+    @discord.ui.button(label="Go", style=discord.ButtonStyle.green)
+    async def go(self, inter: discord.Interaction, button: discord.ui.Button):
+        button.disabled = True
+        await inter.response.edit_message(content="Going!", view=self)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.red)
+    async def cancel(self, inter: discord.Interaction, button: discord.ui.Button):
+        await inter.response.send_message("Cancelled", ephemeral=True)
+        self.stop()

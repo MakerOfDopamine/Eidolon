@@ -95,9 +95,13 @@ async def create_profile(interaction: discord.Interaction):
         db.commit()
         
         await interaction.response.send_message("meow mrrp uwu")
+    
+async def camp(interaction: discord.Interaction):
+    await interaction.response.send_message(view=embeds.Camp(interaction.user.id))
 
 async def debug(interaction: discord.Interaction):
-    await interaction.response.send_message(embed=embeds.BasicMessage("sample text", "meow mrrp uwu"))
+    return await camp(interaction)
+    #await interaction.response.send_message(embed=embeds.BasicMessage("sample text", "meow mrrp uwu"))
     
 cached_rows: dict[int, tuple[int, float, Player]] = {}
 db = sqlite3.connect("eidolon.db")
