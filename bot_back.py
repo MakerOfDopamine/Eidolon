@@ -97,7 +97,12 @@ async def create_profile(interaction: discord.Interaction):
         await interaction.response.send_message("meow mrrp uwu")
     
 async def camp(interaction: discord.Interaction):
-    await interaction.response.send_message(view=embeds.Camp(interaction.user.id))
+    value = check_exists(interaction.user.id)
+        
+    if value is None:
+        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
+    else:
+        await interaction.response.send_message(view=embeds.Camp(interaction.user.id, value[2]))
 
 async def debug(interaction: discord.Interaction):
     return await camp(interaction)

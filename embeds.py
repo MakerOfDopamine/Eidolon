@@ -1,6 +1,13 @@
 import discord
 from player import Player
 
+def _format_campaign_slot(player: Player):
+    count = 3 # TODO change this!!!!!
+    
+    if count > 4:
+        first_line = player.campaign
+    else: return None
+
 class BasicMessage(discord.Embed):
     def __init__(self, title: str = "Placeholder text", description: str = "If you see this I left an uninitialized value somewhere"):
         super().__init__(title=title, description=description, color=discord.Color.purple())
@@ -25,17 +32,27 @@ class Status(discord.Embed):
         self.add_field(name="WIS", value=player.stats_base[4])
         self.add_field(name="CHA", value=player.stats_base[5])
 
-class Camp(discord.ui.View):
-    def __init__(self, owner: int):
+class Camp(discord.ui.LayoutView):
+    def __init__(self, owner: int, player: Player):
         super().__init__(timeout=60)
         
         self.owner = owner
+        self.player = player
         
-            
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(
+                "## Your Camp\n"
+                "This is your camp. Your summary of stuff lives here.\n"
+                f"{_format_campaign_slot(self.player)}"
+            )
+        ))
+        
     async def interaction_check(self, interaction: discord.Interaction):
         if self.owner == interaction.user.id:
             print("Hello")
+            return True
                 
+    '''
     @discord.ui.button(label="Go", style=discord.ButtonStyle.green)
     async def go(self, inter: discord.Interaction, button: discord.ui.Button):
         button.disabled = True
@@ -45,3 +62,4 @@ class Camp(discord.ui.View):
     async def cancel(self, inter: discord.Interaction, button: discord.ui.Button):
         await inter.response.send_message("Cancelled", ephemeral=True)
         self.stop()
+    '''

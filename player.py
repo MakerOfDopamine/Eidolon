@@ -1,6 +1,7 @@
 from __future__ import annotations
 import math
 import random
+import time
 import json
 from util import _random, _chance
 from typing import Callable
@@ -9,7 +10,8 @@ from dataclasses import dataclass, field, asdict
 @dataclass
 class Item:
     on_use: Callable[[Item, Player], None]
-    def __init__(self, category: str = "MISSING", use: Callable[[Item, Player], None] = lambda x, y: None) -> None:
+    def __init__(self, name: str = "MISSING", category: str = "MISSING", use: Callable[[Item, Player], None] = lambda x, y: None) -> None:
+        self.name = name
         self.category = category
         self.count = None
         self.on_use = use
@@ -83,6 +85,75 @@ class Weapon:
         self.bonuses_base["strength"] = round(self.level ** 1.1 * _random(0.7, 1.4))
 
 @dataclass
+class Campaign:
+    level: int
+    start_time: float | None
+    duration: float
+    rewards: list[dict[str, float | str | Item | Armor | Weapon]]
+    
+    def start(self) -> bool:
+        if self.start_time is None:
+            return False
+        self.start_time = time.time()
+        return True
+    
+    def is_done(self) -> bool:
+        if self.start_time is None:
+            return False
+        
+        elapsed_time = time.time() - self.start_time
+        if elapsed_time < self.duration:
+            return True
+        else: return False
+    
+    def collect(self, player: Player) -> tuple[int, str] | None:
+        """
+        Returns a tuple:
+        - 0: Completed without errors
+        - 1: Errors
+        - 2: Completed, with warnings
+        """
+        
+        if not self.is_done():
+            return (1, "This expedition is not done!")
+        
+        voided = []
+        for i in self.rewards:
+            t = i["type"]
+            match t:
+                case "gold":
+                    # I hate the type checker :)
+                    assert isinstance(i["amount"], int), "gold given is not an int"
+                    v = i["amount"]
+                    player.gold += v
+                case "item":
+                    assert isinstance(i["item"], Item), "item given is not an Item"
+                    item_to_add = i["item"]
+                    amt_curr_items = len(player.items)
+                    if amt_curr_items < 32: # TODO change this to be a differing value based on strength
+                        voided.append(f"Your {item_to_add.name} has been voided!")
+                    else:
+                        player.items.append(item_to_add)
+                case "equipment":
+                    assert isinstance(i["item"], Weapon) or isinstance(i["item"], Armor), "item given is not an Item"
+                    item_to_add = i['item']
+                    # TODO somehow avoid type checking twice?
+                    if isinstance(item_to_add, Weapon):
+                        item_name = "Weapon"
+                    else:
+                        item_name = ["Helmet", "Chestplate", "Leggings", "Greaves"][item_to_add.type]
+                    amt_curr_items = len(player.items)
+                    if amt_curr_items < 32: # TODO change this to be a differing value based on strength
+                        voided.append(f"Your {item_name} has been voided!")
+                    else:
+                        player.items.append(item_to_add)           
+
+        if len(voided) == 0:
+            return (0, "")
+        else:
+            return (2, "\n".join(voided))
+
+@dataclass
 class Player:
     name: str
     pid: int
@@ -91,10 +162,13 @@ class Player:
     xp: int = 0
     level: int = 1
     stats_base: list[int] = field(default_factory=list)
-    equipment: list[Armor | Weapon | Item | None] = field(default_factory=list)
+    equipment: list[Armor | Weapon | None] = field(default_factory=list)
+    items: list[Armor | Weapon | Item | None] = field(default_factory=list)
+    campaigns: list[Campaign] = []
     new: bool = False
     
     def __post_init__(self) -> None:
+        self.equipment = [None, None, None, None, None]
         if self.new: self.roll_stats_base()
     
     def roll_stats_base(self, point_override: int | None = None) -> None:
@@ -164,8 +238,8 @@ def _random_equipment(player: Player) -> Armor | Weapon:
     return Armor(1, equip_type_no)
 
 # TODO make this not ass
-def generate_rewards(player: Player, scale: int = 1) -> list[dict[str, str | float]]:
-    rewards = []
+def generate_rewards(player: Player, scale: int = 1, length: float = 1.0) -> Campaign:
+    rewards: list[dict[str, float | str | Item | Armor | Weapon]] = []
     reward_slots = _get_reward_slots(player)
     
     for i in range(reward_slots):
@@ -178,4 +252,9 @@ def generate_rewards(player: Player, scale: int = 1) -> list[dict[str, str | flo
         else:
             rewards.append({"type": "equipment", "item": _random_equipment(player)})
     
-    return rewards
+    return Campaign(
+        level=player.level, 
+        start_time=None, 
+        duration=length, 
+        rewards=rewards
+    )
