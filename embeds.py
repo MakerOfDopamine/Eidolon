@@ -1,6 +1,6 @@
 import discord
 from player import Player, Campaign
-from campaigns import _format_campaign_short, _format_campaign_slot
+from campaigns import _format_campaign_slot
 
 class BasicMessage(discord.Embed):
     def __init__(self, title: str = "Placeholder text", description: str = "If you see this I left an uninitialized value somewhere"):
@@ -31,13 +31,13 @@ class Camp(discord.ui.LayoutView):
         super().__init__(timeout=60)
         
         self.owner = owner
-        self.player = player
         
+        print("debug print", player) 
         self.add_item(discord.ui.Container(
             discord.ui.TextDisplay(
                 "## Your Camp\n"
                 "This is your camp. Your summary of stuff lives here.\n"
-                f"{_format_campaign_slot(self.player)}"
+                f"{_format_campaign_slot(player)}"
             )
         ))
         

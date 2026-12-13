@@ -11,6 +11,7 @@ def _format_campaign_short(c: Campaign, i: int) -> str:
 def _format_campaign_slot(player: Player):
     count = len(player.campaigns) 
     max_count = 3 # TODO change this!!!!!
+    print("format campaign", player)
     
     if count > 4:
         first_line = player.campaigns[0]
@@ -26,6 +27,7 @@ def _format_campaign_slot(player: Player):
         )
     else:
         campaign_slot_string = f"### {count} / {max_count} ongoing campaigns: \n"
+        print(player.campaigns)
         for i, c in enumerate(player.campaigns):
             campaign_slot_string += f"{_format_campaign_short(c, i)}\n"
     

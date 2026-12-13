@@ -206,10 +206,9 @@ class Player:
     weapon: Weapon | None = None
     items: list[Armor | Weapon | Item | None] = field(default_factory=list)
     campaigns: list[Campaign] = field(default_factory=list)
-    new: bool = False
     
     def __post_init__(self) -> None:
-        self.equipment = [None, None, None, None, None]
+        self.equipment = [None, None, None, None]
         if self.new: self.roll_stats_base()
     
     def roll_stats_base(self, point_override: int | None = None) -> None:
@@ -258,8 +257,8 @@ class Player:
             gold=int(d["gold"]),
             level=d["level"],
             stats_base=d["stats_base"],
-            equipment=[Armor.from_dict(i) for i in d["equipment"]],
-            weapon=Weapon.from_dict(d["weapon"]),
-            items=[]
+            equipment=[None if i is None else Armor.from_dict(i) for i in d["equipment"]],
+            weapon=(None if d["weapon"] is None else Weapon.from_dict(d["weapon"])),
+            items=[None if i is None else Item.from_dict(i) for i in d["items"]],
+            campaigns=d["campaigns"]
         )
-
