@@ -129,6 +129,7 @@ db.execute(
     """
 )
 
+# TODO re-implement caching in a not horrible way
 # manually check for columns that have been added because sqlite is an ass and doesn't let you dynamically update
 cols: list[str] = [c[1] for c in db.execute("PRAGMA table_info(players)").fetchall()]
 rows_to_modify: list[tuple[str, str]] = []

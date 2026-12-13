@@ -123,6 +123,41 @@ class Weapon:
             bonuses_extra=d["bonuses_extra"],
             new=False
         )
+        
+def _fix_rewards_dict(d: list[dict]) -> list[dict[str, float | str | Item | Armor | Weapon]]:
+    fixed_list: list[dict[str, float | str | Item | Armor | Weapon]] = []
+    for i in d:
+        # TODO make the check not rely on try-except
+        try:
+            reward_type = i["type"]
+            match reward_type:
+                case "gold":
+                    reward_value = float(i["amount"])
+                case "item":
+                    reward_value = Item.from_dict(i["item"])
+                case "equipment":
+                    try:
+                        reward_value = Armor.from_dict(i["item"])
+                    except:
+                        try:
+                            reward_value = Weapon.from_dict(i["item"])
+                        except:
+                            raise Exception("Equipment from_dict failed")
+            
+            if reward_type == "gold":
+                fixed_list.append({
+                    "type": reward_type,
+                    "amount": reward_value
+                })
+            else:
+                fixed_list.append({
+                    "type": reward_type,
+                    "item": reward_value
+                })
+        except:
+            raise Exception("No type in reward dict")
+    
+    return fixed_list         
 
 @dataclass
 class Campaign:
@@ -192,6 +227,15 @@ class Campaign:
             return (0, "")
         else:
             return (2, "\n".join(voided))
+    
+    @classmethod
+    def from_dict(cls, d):
+        return cls(
+            level=int(d["level"]),
+            start_time=None if d["start_time"] is None else float(d["start_time"]),
+            duration=float(d["duration"]),
+            rewards=_fix_rewards_dict(d["rewards"])
+        )
 
 @dataclass
 class Player:
@@ -206,7 +250,8 @@ class Player:
     weapon: Weapon | None = None
     items: list[Armor | Weapon | Item | None] = field(default_factory=list)
     campaigns: list[Campaign] = field(default_factory=list)
-    
+    new: bool = True
+     
     def __post_init__(self) -> None:
         self.equipment = [None, None, None, None]
         if self.new: self.roll_stats_base()
@@ -260,5 +305,6 @@ class Player:
             equipment=[None if i is None else Armor.from_dict(i) for i in d["equipment"]],
             weapon=(None if d["weapon"] is None else Weapon.from_dict(d["weapon"])),
             items=[None if i is None else Item.from_dict(i) for i in d["items"]],
-            campaigns=d["campaigns"]
+            campaigns=[Campaign.from_dict(i) for i in d["campaigns"]],
+            new=False
         )

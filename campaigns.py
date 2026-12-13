@@ -42,7 +42,7 @@ def _get_reward_slots(player: Player) -> int:
     return 3
 
 def _random_item(player: Player) -> Item:
-    # TODO do this but better
+    # TODO make the item generation better
     return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])]
 
 def _random_equipment(player: Player) -> Armor | Weapon:
@@ -63,7 +63,7 @@ def _random_equipment(player: Player) -> Armor | Weapon:
         return Weapon(1)
     return Armor(1, equip_type_no)
 
-# TODO make this not ass
+# TODO make campaigns not balanced like ass
 def random_campaign(player: Player, scale: int = 1, length: float = 1.0) -> Campaign:
     rewards: list[dict[str, float | str | Item | Armor | Weapon]] = []
     reward_slots = _get_reward_slots(player)
