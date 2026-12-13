@@ -8,29 +8,44 @@ from dataclasses import dataclass, field, asdict
 
 @dataclass
 class Item:
-    def __init__(self, name: str = "MISSING", category: str = "MISSING") -> None:
-        self.name = name
-        self.category = category
-        self.count = None
+    name: str = "MISSING"
+    category: str = "MISSING"
+    count: int = 0
     
     def amount(self, am: int):
         self.count = am
     
+    @classmethod
+    def from_dict(cls, d):
+        return cls(
+            name=d["name"],
+            category=d["category"],
+            count=int(d["count"])
+        )
+    
+@dataclass
 class Armor:
-    def __init__(self, level: int, item_type: int) -> None:
-        self.level = level
-        self.type = item_type
-        # STR, DEX, CON, INT, WIS, CHA
-        self.bonuses_stats = [0, 0, 0, 0, 0, 0]
-        
-        self.bonuses_base = {
-            "defense": 0,
-            "health": 0
-        }
-        
-        self.bonuses_extra = []
-        self.roll_base_stats()
-        self.roll_bonus_stats()
+    level: int
+    type: int
+    bonuses_stats: list[int] = field(default_factory=list)
+    bonuses_base: dict[str, int] = field(default_factory=dict)
+    bonuses_extra: list[tuple[str, int | float]] = field(default_factory=list)
+    new: bool = True
+    
+    def __post_init__(self) -> None:
+        print(self.bonuses_stats)
+        print(self.bonuses_base)
+        if self.new:
+            # STR, DEX, CON, INT, WIS, CHA
+            self.bonuses_stats = [0, 0, 0, 0, 0, 0]
+            
+            self.bonuses_base = {
+                "defense": 0,
+                "health": 0
+            }
+            
+            self.roll_base_stats()
+            self.roll_bonus_stats()
     
     def roll_base_stats(self) -> None:
         sp_available = math.log(self.level + 1) / math.log(1.5)
@@ -48,21 +63,39 @@ class Armor:
     def roll_bonus_stats(self) -> None:
         self.bonuses_base["defense"] = round(self.level ** 1.1 * _random(0.7, 1.4))
         self.bonuses_base["health"] = round(self.level ** 1.15 * 5 * _random(0.7, 1.4))
+    
+    @classmethod
+    def from_dict(cls, d):
+        return cls(
+            level=int(d["level"]),
+            type=int(d["type"]),
+            bonuses_stats=d["bonuses_stats"],
+            bonuses_base=d["bonuses_base"],
+            bonuses_extra=d["bonuses_extra"],
+            new=False 
+        )
 
+@dataclass
 class Weapon:
-    def __init__(self, level: int) -> None:
-        self.level = level
+    level: int
+    bonuses_stats: list[int] = field(default_factory=list)
+    bonuses_base: dict[str, int] = field(default_factory=dict)
+    bonuses_extra: list[tuple[str, int | float]] = field(default_factory=list)
+    new: bool = True
+    
+    def __post_init__(self) -> None:
         # STR, DEX, CON, INT, WIS, CHA
-        self.bonuses_stats = [0, 0, 0, 0, 0, 0]
+        print(self.bonuses_stats)
+        print(self.bonuses_base)
+        if self.new:
+            self.bonuses_stats = [0, 0, 0, 0, 0, 0]
+            self.bonuses_base = {
+                "attack": 0,
+                "strength": 0
+            }
         
-        self.bonuses_base = {
-            "attack": 0,
-            "strength": 0
-        }
-        
-        self.bonuses_extra = []
-        self.roll_base_stats()
-        self.roll_bonus_stats()
+            self.roll_base_stats()
+            self.roll_bonus_stats()
     
     def roll_base_stats(self) -> None:
         sp_available = math.log(self.level + 1) / math.log(1.5)
@@ -80,6 +113,16 @@ class Weapon:
     def roll_bonus_stats(self) -> None:
         self.bonuses_base["attack"] = round(self.level ** 1.15 * 5 * _random(0.7, 1.4))
         self.bonuses_base["strength"] = round(self.level ** 1.1 * _random(0.7, 1.4))
+    
+    @classmethod
+    def from_dict(cls, d):
+        return cls(
+            level=int(d["level"]),
+            bonuses_stats=d["bonuses_stats"],
+            bonuses_base=d["bonuses_base"],
+            bonuses_extra=d["bonuses_extra"],
+            new=False
+        )
 
 @dataclass
 class Campaign:
@@ -159,7 +202,8 @@ class Player:
     xp: int = 0
     level: int = 1
     stats_base: list[int] = field(default_factory=list)
-    equipment: list[Armor | Weapon | None] = field(default_factory=list)
+    equipment: list[Armor | None] = field(default_factory=list)
+    weapon: Weapon | None = None
     items: list[Armor | Weapon | Item | None] = field(default_factory=list)
     campaigns: list[Campaign] = field(default_factory=list)
     new: bool = False
@@ -214,6 +258,8 @@ class Player:
             gold=int(d["gold"]),
             level=d["level"],
             stats_base=d["stats_base"],
-            equipment=d["equipment"]
+            equipment=[Armor.from_dict(i) for i in d["equipment"]],
+            weapon=Weapon.from_dict(d["weapon"])
+            items=[]
         )
 
