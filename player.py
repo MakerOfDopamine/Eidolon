@@ -259,7 +259,7 @@ class Player:
             level=d["level"],
             stats_base=d["stats_base"],
             equipment=[Armor.from_dict(i) for i in d["equipment"]],
-            weapon=Weapon.from_dict(d["weapon"])
+            weapon=Weapon.from_dict(d["weapon"]),
             items=[]
         )
 
