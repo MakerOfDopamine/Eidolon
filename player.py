@@ -4,17 +4,14 @@ import random
 import time
 import json
 from util import _random, _chance
-from typing import Callable
 from dataclasses import dataclass, field, asdict
 
 @dataclass
 class Item:
-    on_use: Callable[[Item, Player], None]
-    def __init__(self, name: str = "MISSING", category: str = "MISSING", use: Callable[[Item, Player], None] = lambda x, y: None) -> None:
+    def __init__(self, name: str = "MISSING", category: str = "MISSING") -> None:
         self.name = name
         self.category = category
         self.count = None
-        self.on_use = use
     
     def amount(self, am: int):
         self.count = am
@@ -89,7 +86,7 @@ class Campaign:
     level: int
     start_time: float | None
     duration: float
-    rewards: list[dict[str, float | str | Item | Armor | Weapon]]
+    rewards: list[dict[str, float | str | Item | Armor | Weapon]] = field(default_factory=list)
     
     def start(self) -> bool:
         if self.start_time is None:
@@ -164,7 +161,7 @@ class Player:
     stats_base: list[int] = field(default_factory=list)
     equipment: list[Armor | Weapon | None] = field(default_factory=list)
     items: list[Armor | Weapon | Item | None] = field(default_factory=list)
-    campaigns: list[Campaign] = []
+    campaigns: list[Campaign] = field(default_factory=list)
     new: bool = False
     
     def __post_init__(self) -> None:
@@ -196,6 +193,18 @@ class Player:
         
         self.new = False
     
+    def add_campaign(self, campaign: Campaign) -> bool:
+        """
+        Adds a campaign to this player. Returns True if it succeeded.
+        """
+        
+        # TODO wire up a proper maximum
+        if (len(self.campaigns) >= 3):
+            return False
+        
+        self.campaigns.append(campaign)
+        return True
+    
     @classmethod
     def from_dict(cls, d):
         return cls(
@@ -208,53 +217,3 @@ class Player:
             equipment=d["equipment"]
         )
 
-ITEMS_GLOBAL = {
-    "Empty": Item("MISSING")
-}
-
-def _get_reward_slots(player: Player) -> int:
-    # TODO add more slots later
-    return 3
-
-def _random_item(player: Player) -> Item:
-    return Item()
-
-def _random_equipment(player: Player) -> Armor | Weapon:
-    equip_type_no = random.randint(1, 5)
-    match equip_type_no:
-        case 1:
-            equip_type = "Helmet"
-        case 2:
-            equip_type = "Chestplate"
-        case 3:
-            equip_type = "Leggings"
-        case 4:
-            equip_type = "Boots"
-        case 5:
-            equip_type = "Weapon"
-    
-    if equip_type == "Weapon":
-        return Weapon(1)
-    return Armor(1, equip_type_no)
-
-# TODO make this not ass
-def generate_rewards(player: Player, scale: int = 1, length: float = 1.0) -> Campaign:
-    rewards: list[dict[str, float | str | Item | Armor | Weapon]] = []
-    reward_slots = _get_reward_slots(player)
-    
-    for i in range(reward_slots):
-        reward_type = random.random()
-        
-        if reward_type < 0.60:
-            rewards.append({"type": "gold", "amount": round(scale * _random(0.7, 1.3) * 6 * (player.level * _random(0.9, 1.1) + _random(-2, 2)) ** 2)})
-        elif reward_type < 0.90:
-            rewards.append({"type": "item", "item": _random_item(player)})
-        else:
-            rewards.append({"type": "equipment", "item": _random_equipment(player)})
-    
-    return Campaign(
-        level=player.level, 
-        start_time=None, 
-        duration=length, 
-        rewards=rewards
-    )

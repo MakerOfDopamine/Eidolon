@@ -69,6 +69,7 @@ async def reload(interaction: discord.Interaction):
     if interaction.user.id == 777310537036857394:
         importlib.reload(bot_back)
         importlib.reload(embeds)
+        bot_back.reload()
         await interaction.response.send_message("Successfully reloaded the bot.")
 
 ###################################################

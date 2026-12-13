@@ -1,0 +1,84 @@
+import random
+from util import _random
+from player import Player, Campaign, Item, Weapon, Armor
+
+def _format_campaign_short(c: Campaign, i: int) -> str:
+    if c.start_time is not None:
+        return f"<t:0>"
+    else:
+        return "- "
+
+def _format_campaign_slot(player: Player):
+    count = len(player.campaigns) 
+    max_count = 3 # TODO change this!!!!!
+    
+    if count > 4:
+        first_line = player.campaigns[0]
+        second_line = player.campaigns[1]
+        last_line = player.campaigns[-1]
+        
+        return (
+            f"### {count} / {max_count} ongoing campaigns:"
+            f"{_format_campaign_short(first_line, 1)}"
+            f"{_format_campaign_short(second_line, 2)}"
+            "..."
+            f"{_format_campaign_short(last_line, len(player.campaigns))}"
+        )
+    else:
+        campaign_slot_string = f"### {count} / {max_count} ongoing campaigns: \n"
+        for i, c in enumerate(player.campaigns):
+            campaign_slot_string += f"{_format_campaign_short(c, i)}\n"
+    
+        return campaign_slot_string
+
+ITEMS_GLOBAL = {
+    "Empty": Item("MISSING")
+}
+
+def _get_reward_slots(player: Player) -> int:
+    # TODO add more slots later
+    return 3
+
+def _random_item(player: Player) -> Item:
+    # TODO do this but better
+    return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])]
+
+def _random_equipment(player: Player) -> Armor | Weapon:
+    equip_type_no = random.randint(1, 5)
+    match equip_type_no:
+        case 1:
+            equip_type = "Helmet"
+        case 2:
+            equip_type = "Chestplate"
+        case 3:
+            equip_type = "Leggings"
+        case 4:
+            equip_type = "Boots"
+        case 5:
+            equip_type = "Weapon"
+    
+    if equip_type == "Weapon":
+        return Weapon(1)
+    return Armor(1, equip_type_no)
+
+# TODO make this not ass
+def random_campaign(player: Player, scale: int = 1, length: float = 1.0) -> Campaign:
+    rewards: list[dict[str, float | str | Item | Armor | Weapon]] = []
+    reward_slots = _get_reward_slots(player)
+    
+    for i in range(reward_slots):
+        reward_type = random.random()
+        
+        if reward_type < 0.60:
+            rewards.append({"type": "gold", "amount": round(scale * _random(0.7, 1.3) * 6 * (player.level * _random(0.9, 1.1) + _random(-2, 2)) ** 2)})
+        elif reward_type < 0.90:
+            rewards.append({"type": "item", "item": _random_item(player)})
+        else:
+            rewards.append({"type": "equipment", "item": _random_equipment(player)})
+    
+    return Campaign(
+        level=player.level, 
+        start_time=None, 
+        duration=length, 
+        rewards=rewards
+    )

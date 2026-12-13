@@ -5,6 +5,7 @@ import json
 from dataclasses import asdict
 from util import formatTime
 from player import Player
+from campaigns import Campaign, random_campaign
 import embeds
 
 def check_exists(uid: int):
@@ -105,9 +106,22 @@ async def camp(interaction: discord.Interaction):
         await interaction.response.send_message(view=embeds.Camp(interaction.user.id, value[2]))
 
 async def debug(interaction: discord.Interaction):
-    return await camp(interaction)
+    global db, cached_players
+    value = check_exists(interaction.user.id)
+    
+    if value is None:
+        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
+    else:
+        value[2].add_campaign(random_campaign(value[2]))
+        save(value[0], value[2])
+        return await camp(interaction)
     #await interaction.response.send_message(embed=embeds.BasicMessage("sample text", "meow mrrp uwu"))
     
+def reload():
+    global cached_rows
+    cached_rows.clear()
+    return
+
 cached_rows: dict[int, tuple[int, float, Player]] = {}
 db = sqlite3.connect("eidolon.db")
 db.execute(

@@ -1,12 +1,6 @@
 import discord
-from player import Player
-
-def _format_campaign_slot(player: Player):
-    count = 3 # TODO change this!!!!!
-    
-    if count > 4:
-        first_line = player.campaign
-    else: return None
+from player import Player, Campaign
+from campaigns import _format_campaign_short, _format_campaign_slot
 
 class BasicMessage(discord.Embed):
     def __init__(self, title: str = "Placeholder text", description: str = "If you see this I left an uninitialized value somewhere"):
