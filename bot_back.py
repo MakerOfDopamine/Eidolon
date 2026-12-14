@@ -99,7 +99,8 @@ async def create_profile(interaction: discord.Interaction):
         update_last_checked(interaction.user.id)
         db.commit()
         
-        await interaction.response.send_message("meow mrrp uwu")
+        # TODO make this an actual introduction
+        await interaction.response.send_message("Profile created! Try /status, /camp, or one of the slash commands with /campaign!")
     
 async def camp(interaction: discord.Interaction):
     value = get(interaction.user.id)
@@ -125,6 +126,7 @@ async def start_campaign(interaction: discord.Interaction, idx: int):
     if value is None:
         await interaction.response.send_message("You don't have a profile yet! Create one with /start")
     else:
+        p = value[2]
         amt_campaigns = len(p.campaigns)
         
         if idx > amt_campaigns:
@@ -146,6 +148,28 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
     else:
         p = value[2]
         amt_campaigns = len(p.campaigns)
+        
+        if idx > amt_campaigns:
+            await interaction.response.send_message("That's not a valid campaign!", ephemeral=True)
+        else:
+            is_finished = p.campaigns[idx - 1].is_done()
+            if not is_finished:
+                await interaction.response.send_message("That campaign isn't finished yet!", ephemeral=True)
+            else:
+                sid, res = p.campaigns[idx - 1].collect(p)
+                match sid:
+                    case 0:
+                        await interaction.response.send_message(embed=embeds.CollectCampaign(p.campaigns[idx - 1], idx)) 
+                        p.campaigns.pop(idx - 1)
+                        save(value[0], p)
+                    case 1:
+                        print("what")
+                        print(res)
+                        await interaction.response.send_message("Collecting your campaign failed for whatever reason!", ephemeral=True)
+                    case 2:
+                        await interaction.response.send_message(embed=embeds.CollectCampaign(p.campaigns[idx - 1], idx, res))
+                        p.campaigns.pop(idx - 1)
+                        save(value[0], p)
         
 async def debug(interaction: discord.Interaction):
     global db

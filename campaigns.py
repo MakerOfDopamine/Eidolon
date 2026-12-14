@@ -48,19 +48,19 @@ def _format_campaign_slot(player: Player):
         
         return (
             f"### {count} / {max_count} ongoing campaigns:\n"
-            f"Campaign 1:\n"
+            f"Campaign 1:{" Finished!" if first_line.is_done() else ""}\n"
             f"> {_format_campaign_short(first_line)}\n"
-            f"Campaign 2:\n"
+            f"Campaign 2:{" Finished!" if second_line.is_done() else ""}\n"
             f"> {_format_campaign_short(second_line)}\n"
             "...\n"
-            f"Campaign {count}:\n"
+            f"Campaign {count}:{" Finished!" if last_line.is_done() else ""}\n"
             f"> {_format_campaign_short(last_line)}"
         )
     else:
         campaign_slot_string = f"### {count} / {max_count} ongoing campaigns: \n"
         
         for i, c in enumerate(player.campaigns):
-            campaign_slot_string += f"Campaign {i + 1}:\n"
+            campaign_slot_string += f"Campaign {i + 1}:{" Finished!" if c.is_done() else ""}\n"
             campaign_slot_string += f"> {_format_campaign_short(c)}\n"
     
         return campaign_slot_string

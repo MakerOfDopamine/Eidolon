@@ -59,6 +59,10 @@ async def reroll(interaction: discord.Interaction):
 async def create_profile(interaction: discord.Interaction):
     return await bot_back.create_profile(interaction)
 
+@cmd_tree.command(name="camp", description="Shows your camp.")
+async def camp(interaction: discord.Interaction):
+    return await bot_back.camp(interaction)
+
 @cmd_tree.command(name="debug", description="debug command (does random stuff depending on what i'm testing)")
 async def debug(interaction: discord.Interaction):
     return await bot_back.debug(interaction)

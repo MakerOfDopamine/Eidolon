@@ -18,7 +18,20 @@ class StartCampaign(discord.Embed):
         )
         
         super().__init__(title=title, description=description, color=discord.Color.green())
+
+class CollectCampaign(discord.Embed):
+    def __init__(self, camp: Campaign, idx: int, warnings: list[str] | None = None):
+        title = f"Collected campaign {idx}!"
+        description = (
+            "Collected Rewards:\n"
+            f"{"\n".join(_format_campaign_short(camp).split("\n")[1:])}"
+        )
         
+        if warnings is not None:
+            description += f"\n\n### Warnings\n{"\n".join(warnings)}"
+        
+        super().__init__(title=title, description=description, color=discord.Color.green())
+
 STATUS_STRING = """
 Your current statuses are listed below. 
 [Will be filled out later]
@@ -36,6 +49,7 @@ class Status(discord.Embed):
         self.add_field(name="INT", value=player.stats_base[3])
         self.add_field(name="WIS", value=player.stats_base[4])
         self.add_field(name="CHA", value=player.stats_base[5])
+        self.add_field(name="Your Money", value=player.gold)
 
 class Camp(discord.ui.LayoutView):
     def __init__(self, owner: int, player: Player):

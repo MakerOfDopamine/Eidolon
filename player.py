@@ -180,11 +180,11 @@ class Campaign:
             return False
         
         elapsed_time = time.time() - self.start_time
-        if elapsed_time < self.duration:
+        if elapsed_time > 3600 * self.duration:
             return True
         else: return False
     
-    def collect(self, player: Player) -> tuple[int, str]:
+    def collect(self, player: Player) -> tuple[int, list[str]]:
         """
         Returns a tuple:
         - 0: Completed without errors
@@ -193,7 +193,7 @@ class Campaign:
         """
         
         if not self.is_done():
-            return (1, "This expedition is not done!")
+            return (1, ["This expedition is not done!"])
         
         voided = []
         for i in self.rewards:
@@ -201,8 +201,8 @@ class Campaign:
             match t:
                 case "gold":
                     # I hate the type checker :)
-                    assert isinstance(i["amount"], int), "gold given is not an int"
-                    v = i["amount"]
+                    assert isinstance(i["amount"], float), "gold given is not an int"
+                    v = int(i["amount"])
                     player.gold += v
                 case "item":
                     assert isinstance(i["item"], Item), "item given is not an Item"
@@ -227,9 +227,9 @@ class Campaign:
                         player.items.append(item_to_add)           
 
         if len(voided) == 0:
-            return (0, "")
+            return (0, [""])
         else:
-            return (2, "\n".join(voided))
+            return (2, voided)
     
     @classmethod
     def from_dict(cls, d):
