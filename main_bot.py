@@ -63,6 +63,10 @@ async def create_profile(interaction: discord.Interaction):
 async def debug(interaction: discord.Interaction):
     return await bot_back.debug(interaction)
     
+@cmd_tree.command(name="add_campaign", description="(Debug) Adds a campaign to your profile.")
+async def add_campaign(interaction: discord.Interaction):
+    return await bot_back.add_campaign(interaction)
+
 @cmd_tree.command(name="reload", description="Reloads the bot.")
 async def reload(interaction: discord.Interaction):
     print(interaction.user.id)

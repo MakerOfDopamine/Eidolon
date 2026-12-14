@@ -2,16 +2,38 @@ import random
 from util import _random
 from player import Player, Campaign, Item, Weapon, Armor
 
+def _format_campaign_reward_entry(re: dict[str, float | str | Item | Armor | Weapon]):
+    assert "type" in re, "broken campaign"
+    match re["type"]:
+        case "gold":
+            return f"> :coin: {re["amount"]} gold"
+        case "item":
+            assert isinstance(re["item"], Item)
+            # TODO customize the emojis by item type
+            return f"> :package: {re["item"].name} x {re["item"].count}"
+        case "equipment":
+            if isinstance(re["item"], Weapon):
+                # FIXME make the display not empty (procedural name, "LV. <x>"?)
+                return f"> :sword: Weapon"
+            else:
+                return f"> :shield: Armor"
+
 def _format_campaign_short(c: Campaign, i: int) -> str:
     if c.start_time is not None:
-        return f"<t:0>"
+        return f"<t:{int(c.start_time)}:R>"
     else:
-        return "- "
+        # TODO make this work with more than 3 campaign rewards
+        return (
+            f"Not started yet\n"
+            f"{_format_campaign_reward_entry(c.rewards[0])}\n"
+            f"{_format_campaign_reward_entry(c.rewards[1])}\n"
+            f"{_format_campaign_reward_entry(c.rewards[2])}"
+        )
 
 def _format_campaign_slot(player: Player):
     count = len(player.campaigns) 
     max_count = 3 # TODO change this!!!!!
-    print("format campaign", player)
+    print("[CAMPAIGN] Player: ", player)
     
     if count > 4:
         first_line = player.campaigns[0]
@@ -19,22 +41,24 @@ def _format_campaign_slot(player: Player):
         last_line = player.campaigns[-1]
         
         return (
-            f"### {count} / {max_count} ongoing campaigns:"
-            f"{_format_campaign_short(first_line, 1)}"
-            f"{_format_campaign_short(second_line, 2)}"
-            "..."
-            f"{_format_campaign_short(last_line, len(player.campaigns))}"
+            f"### {count} / {max_count} ongoing campaigns:\n"
+            f"> {_format_campaign_short(first_line, 1)}\n"
+            f"> {_format_campaign_short(second_line, 2)}\n"
+            "...\n"
+            f"> {_format_campaign_short(last_line, len(player.campaigns))}"
         )
     else:
         campaign_slot_string = f"### {count} / {max_count} ongoing campaigns: \n"
-        print(player.campaigns)
+        print("[CAMPAIGN FORMAT]: list of campaigns: ", player.campaigns)
         for i, c in enumerate(player.campaigns):
-            campaign_slot_string += f"{_format_campaign_short(c, i)}\n"
+            campaign_slot_string += f"> {_format_campaign_short(c, i)}\n"
     
         return campaign_slot_string
 
 ITEMS_GLOBAL = {
-    "Empty": Item("MISSING")
+    "Empty": Item("MISSING"),
+    "Beer Bottle": Item("Beer Bottle", "Junk"),
+    "Pebble": Item("Pebble", "Junk")
 }
 
 def _get_reward_slots(player: Player) -> int:
@@ -43,7 +67,7 @@ def _get_reward_slots(player: Player) -> int:
 
 def _random_item(player: Player) -> Item:
     # TODO make the item generation better
-    return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])]
+    return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])].amount(1)
 
 def _random_equipment(player: Player) -> Armor | Weapon:
     equip_type_no = random.randint(1, 5)
@@ -72,7 +96,7 @@ def random_campaign(player: Player, scale: int = 1, length: float = 1.0) -> Camp
         reward_type = random.random()
         
         if reward_type < 0.60:
-            rewards.append({"type": "gold", "amount": round(scale * _random(0.7, 1.3) * 6 * (player.level * _random(0.9, 1.1) + _random(-2, 2)) ** 2)})
+            rewards.append({"type": "gold", "amount": max(1, round(scale * _random(0.7, 1.3) * 6 * (player.level * _random(0.9, 1.1) + _random(0, 2)) ** 2))})
         elif reward_type < 0.90:
             rewards.append({"type": "item", "item": _random_item(player)})
         else:

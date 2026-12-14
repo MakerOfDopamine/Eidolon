@@ -2,6 +2,7 @@ import discord
 import sqlite3
 import time
 import json
+import importlib
 from dataclasses import asdict
 from util import formatTime
 from player import Player
@@ -106,6 +107,16 @@ async def camp(interaction: discord.Interaction):
     else:
         await interaction.response.send_message(view=embeds.Camp(interaction.user.id, value[2]))
 
+async def add_campaign(interaction: discord.Interaction):
+    value = get(interaction.user.id)
+    if value is None:
+        return
+    else:
+        value[2].add_campaign(random_campaign(value[2]))
+        save(value[0], value[2])
+        print("[ADD CAMPAIGN] saved")
+        await interaction.response.send_message("did it")
+
 async def debug(interaction: discord.Interaction):
     global db
     value = get(interaction.user.id)
@@ -113,8 +124,8 @@ async def debug(interaction: discord.Interaction):
     if value is None:
         await interaction.response.send_message("You don't have a profile yet! Create one with /start")
     else:
-        value[2].add_campaign(random_campaign(value[2]))
         save(value[0], value[2])
+        print("[DEBUG] Saved")
         return await camp(interaction)
     #await interaction.response.send_message(embed=embeds.BasicMessage("sample text", "meow mrrp uwu"))
     

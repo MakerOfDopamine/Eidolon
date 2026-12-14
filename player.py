@@ -12,8 +12,9 @@ class Item:
     category: str = "MISSING"
     count: int = 0
     
-    def amount(self, am: int):
+    def amount(self, am: int) -> Item:
         self.count = am
+        return self
     
     @classmethod
     def from_dict(cls, d):
@@ -33,6 +34,7 @@ class Armor:
     new: bool = True
     
     def __post_init__(self) -> None:
+        print("[ARMOR] Post initialization bonuses:")
         print(self.bonuses_stats)
         print(self.bonuses_base)
         if self.new:
@@ -85,6 +87,7 @@ class Weapon:
     
     def __post_init__(self) -> None:
         # STR, DEX, CON, INT, WIS, CHA
+        print("[WEAPON] Post initialization bonuses:")
         print(self.bonuses_stats)
         print(self.bonuses_base)
         if self.new:
