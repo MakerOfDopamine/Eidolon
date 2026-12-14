@@ -184,7 +184,7 @@ class Campaign:
             return True
         else: return False
     
-    def collect(self, player: Player) -> tuple[int, str] | None:
+    def collect(self, player: Player) -> tuple[int, str]:
         """
         Returns a tuple:
         - 0: Completed without errors
