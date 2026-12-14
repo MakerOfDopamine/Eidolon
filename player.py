@@ -171,9 +171,9 @@ class Campaign:
     
     def start(self) -> bool:
         if self.start_time is None:
-            return False
-        self.start_time = time.time()
-        return True
+            self.start_time = time.time()
+            return True
+        return False
     
     def is_done(self) -> bool:
         if self.start_time is None:

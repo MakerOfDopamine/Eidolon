@@ -64,8 +64,17 @@ async def debug(interaction: discord.Interaction):
     return await bot_back.debug(interaction)
     
 @cmd_tree.command(name="add_campaign", description="(Debug) Adds a campaign to your profile.")
-async def add_campaign(interaction: discord.Interaction):
-    return await bot_back.add_campaign(interaction)
+async def add_campaign(interaction: discord.Interaction, camp_length: discord.app_commands.Range[float, 0, 3]):
+    return await bot_back.add_campaign(interaction, camp_length)
+
+# TODO update these two command limits to be based on which campaigns you Actually Have
+@cmd_tree.command(name="start_campaign", description="Start a campaign.")
+async def start_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
+    return await bot_back.start_campaign(interaction, idx)
+
+@cmd_tree.command(name="collect_campaign", description="Collect the rewards of a finished campaign.")
+async def collect_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
+    return await bot_back.collect_campaign(interaction, idx)
 
 @cmd_tree.command(name="reload", description="Reloads the bot.")
 async def reload(interaction: discord.Interaction):

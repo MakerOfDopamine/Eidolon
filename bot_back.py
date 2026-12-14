@@ -9,6 +9,8 @@ from player import Player
 from campaigns import Campaign, random_campaign
 import embeds
 
+# TODO refactor all the "You don't have a profile yet!" parts into a single command
+
 def get(uid: int):
     global db
     cursor: list[tuple[int, float, str]] = db.execute(
@@ -107,16 +109,44 @@ async def camp(interaction: discord.Interaction):
     else:
         await interaction.response.send_message(view=embeds.Camp(interaction.user.id, value[2]))
 
-async def add_campaign(interaction: discord.Interaction):
+async def add_campaign(interaction: discord.Interaction, camp_length: float):
     value = get(interaction.user.id)
     if value is None:
         return
     else:
-        value[2].add_campaign(random_campaign(value[2]))
+        value[2].add_campaign(random_campaign(value[2], length=camp_length))
         save(value[0], value[2])
         print("[ADD CAMPAIGN] saved")
         await interaction.response.send_message("did it")
 
+async def start_campaign(interaction: discord.Interaction, idx: int):
+    value = get(interaction.user.id)
+    
+    if value is None:
+        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
+    else:
+        amt_campaigns = len(p.campaigns)
+        
+        if idx > amt_campaigns:
+            await interaction.response.send_message("That's not a valid campaign!", ephemeral=True)
+        else:
+            started = p.campaigns[idx - 1].start()
+            if started:
+                save(value[0], p)
+                await interaction.response.send_message(embed=embeds.StartCampaign(p.campaigns[idx - 1], idx))
+            else:
+                await interaction.response.send_message("Your campaign failed to start for whatever reason!", ephemeral=True) 
+
+async def collect_campaign(interaction: discord.Interaction, idx: int):
+    # PLACEHOLDER for now!
+    value = get(interaction.user.id)
+    
+    if value is None:
+        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
+    else:
+        p = value[2]
+        amt_campaigns = len(p.campaigns)
+        
 async def debug(interaction: discord.Interaction):
     global db
     value = get(interaction.user.id)

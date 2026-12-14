@@ -1,6 +1,6 @@
 import discord
 from player import Player, Campaign
-from campaigns import _format_campaign_slot
+from campaigns import _format_campaign_slot, _format_campaign_short
 
 class BasicMessage(discord.Embed):
     def __init__(self, title: str = "Placeholder text", description: str = "If you see this I left an uninitialized value somewhere"):
@@ -8,9 +8,20 @@ class BasicMessage(discord.Embed):
         self.title = title
         self.description = description
 
+class StartCampaign(discord.Embed):
+    def __init__(self, camp: Campaign, idx: int):
+        title = f"Started campaign {idx}!"
+        # TODO make this not a hack (possibly refactor the title part)
+        description = (
+            "Rewards:\n"
+            f"{"\n".join(_format_campaign_short(camp).split("\n")[1:])}"
+        )
+        
+        super().__init__(title=title, description=description, color=discord.Color.green())
+        
 STATUS_STRING = """
 Your current statuses are listed below. 
-- STR: Affects 
+[Will be filled out later]
 """
 
 class Status(discord.Embed):

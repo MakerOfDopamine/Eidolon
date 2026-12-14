@@ -18,9 +18,14 @@ def _format_campaign_reward_entry(re: dict[str, float | str | Item | Armor | Wea
             else:
                 return f"> :shield: Armor"
 
-def _format_campaign_short(c: Campaign, i: int) -> str:
+def _format_campaign_short(c: Campaign) -> str:
     if c.start_time is not None:
-        return f"<t:{int(c.start_time)}:R>"
+        return (
+            f"Started <t:{int(c.start_time)}:R>, finishing <t:{int(c.start_time + 3600 * c.duration)}:R>\n"
+            f"{_format_campaign_reward_entry(c.rewards[0])}\n"
+            f"{_format_campaign_reward_entry(c.rewards[1])}\n"
+            f"{_format_campaign_reward_entry(c.rewards[2])}"
+        )
     else:
         # TODO make this work with more than 3 campaign rewards
         return (
@@ -39,19 +44,24 @@ def _format_campaign_slot(player: Player):
         first_line = player.campaigns[0]
         second_line = player.campaigns[1]
         last_line = player.campaigns[-1]
+        print("[CAMPAIGN FORMAT]: list of campaigns: ", player.campaigns)
         
         return (
             f"### {count} / {max_count} ongoing campaigns:\n"
-            f"> {_format_campaign_short(first_line, 1)}\n"
-            f"> {_format_campaign_short(second_line, 2)}\n"
+            f"Campaign 1:\n"
+            f"> {_format_campaign_short(first_line)}\n"
+            f"Campaign 2:\n"
+            f"> {_format_campaign_short(second_line)}\n"
             "...\n"
-            f"> {_format_campaign_short(last_line, len(player.campaigns))}"
+            f"Campaign {count}:\n"
+            f"> {_format_campaign_short(last_line)}"
         )
     else:
         campaign_slot_string = f"### {count} / {max_count} ongoing campaigns: \n"
-        print("[CAMPAIGN FORMAT]: list of campaigns: ", player.campaigns)
+        
         for i, c in enumerate(player.campaigns):
-            campaign_slot_string += f"> {_format_campaign_short(c, i)}\n"
+            campaign_slot_string += f"Campaign {i + 1}:\n"
+            campaign_slot_string += f"> {_format_campaign_short(c)}\n"
     
         return campaign_slot_string
 
