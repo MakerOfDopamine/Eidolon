@@ -9,7 +9,13 @@ from player import Player
 from campaigns import Campaign, random_campaign
 import embeds
 
-# TODO refactor all the "You don't have a profile yet!" parts into a single command
+async def profile(interaction: discord.Interaction) -> tuple[int, float, Player] | None:
+    value = get(interaction.user.id)
+    if value is None:
+        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
+        return None
+    else:
+        return value
 
 def get(uid: int):
     global db
@@ -56,31 +62,25 @@ def update_last_checked(uid: int, t: float = 0):
 
 async def collect(interaction: discord.Interaction):
     global db
-    value = get(interaction.user.id)
-    if value is None:
-        return await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    
-    last_checked = value[1]
-    time_elapsed = time.time() - last_checked
-    update_last_checked(interaction.user.id)
-    db.commit()
-    await interaction.response.send_message(f"The last time you ran this command was {formatTime(time_elapsed)} ago")
+    value = await profile(interaction)
+    if value is not None:
+        last_checked = value[1]
+        time_elapsed = time.time() - last_checked
+        update_last_checked(interaction.user.id)
+        db.commit()
+        await interaction.response.send_message(f"The last time you ran this command was {formatTime(time_elapsed)} ago")
 
 async def status(interaction: discord.Interaction):
-    value = get(interaction.user.id)
+    value = await profile(interaction)
     
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
+    if value is not None:
         await interaction.response.send_message(embed=embeds.Status(value[2]))
 
 async def reroll(interaction: discord.Interaction):
     global db
-    value = get(interaction.user.id)
+    value = await profile(interaction)
     
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
+    if value is not None:
         value[2].roll_stats_base()
         # TODO fix this line
         #save(interaction.user.id, cached_rows[interaction.user.id][2])
@@ -103,29 +103,23 @@ async def create_profile(interaction: discord.Interaction):
         await interaction.response.send_message("Profile created! Try /status, /camp, or one of the slash commands with /campaign!")
     
 async def camp(interaction: discord.Interaction):
-    value = get(interaction.user.id)
+    value = await profile(interaction)
         
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
+    if value is not None:
         await interaction.response.send_message(view=embeds.Camp(interaction.user.id, value[2]))
 
 async def add_campaign(interaction: discord.Interaction, camp_length: float):
-    value = get(interaction.user.id)
-    if value is None:
-        return
-    else:
+    value = await profile(interaction)
+    if value is not None:
         value[2].add_campaign(random_campaign(value[2], length=camp_length))
         save(value[0], value[2])
         print("[ADD CAMPAIGN] saved")
         await interaction.response.send_message("did it")
 
 async def start_campaign(interaction: discord.Interaction, idx: int):
-    value = get(interaction.user.id)
+    value = await profile(interaction)
     
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
+    if value is not None:
         p = value[2]
         amt_campaigns = len(p.campaigns)
         
@@ -141,11 +135,9 @@ async def start_campaign(interaction: discord.Interaction, idx: int):
 
 async def collect_campaign(interaction: discord.Interaction, idx: int):
     # PLACEHOLDER for now!
-    value = get(interaction.user.id)
+    value = await profile(interaction)
     
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
+    if value is not None:
         p = value[2]
         amt_campaigns = len(p.campaigns)
         
@@ -172,12 +164,9 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
                         save(value[0], p)
         
 async def debug(interaction: discord.Interaction):
-    global db
-    value = get(interaction.user.id)
+    value = await profile(interaction)
     
-    if value is None:
-        await interaction.response.send_message("You don't have a profile yet! Create one with /start")
-    else:
+    if value is not None:
         save(value[0], value[2])
         print("[DEBUG] Saved")
         return await camp(interaction)
