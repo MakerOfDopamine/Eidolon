@@ -1,7 +1,8 @@
 import discord
 from player import *
-from items import *
+from items import ITEMS_GLOBAL, DESCRIPTIONS, ITEM_FLAGS, ITEM_USE
 from campaigns import _format_campaign_slot, _format_campaign_short
+from database import *
 
 class BasicMessage(discord.Embed):
     def __init__(self, title: str = "Placeholder text", description: str = "If you see this I left an uninitialized value somewhere"):
@@ -139,8 +140,25 @@ class ItemView(discord.ui.LayoutView):
         action_row = discord.ui.ActionRow()
         
         if "use" in ITEM_FLAGS[item.name]:
-            action_row.add_item(discord.ui.Button(label="Use Item"))
+            use_button = discord.ui.Button(label="Use Item")
+            use_button.callback = self.callback(item)
+            action_row.add_item(use_button)
             self.add_item(action_row)
     
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return await super().interaction_check(interaction)
+
+    def callback(self, item: Item):
+        async def __callback(interaction: discord.Interaction):
+            p = await profile(interaction)
+            
+            if p is not None:
+                # TODO refactor the system so that you don't have to loop over the items array every time you want to use something
+                for i in p[2].items:
+                    if isinstance(i, Item):
+                        if i.name == item.name:
+                            assert ITEM_USE[item.name] is not None, "invalid use on a non-usable item"
+                            ITEM_USE[item.name](p[2])
+                            i = i.less(1)
+        
+        return __callback

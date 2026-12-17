@@ -15,6 +15,12 @@ class Item:
     def amount(self, am: int) -> Item:
         self.count = am
         return self
+
+    def less(self, am: int) -> Item | None:
+        self.count -= am
+        if self.count <= 0:
+            return None
+        return self
     
     @classmethod
     def from_dict(cls, d):

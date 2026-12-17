@@ -20,3 +20,13 @@ ITEM_FLAGS = {
     "Pebble": [],
     "Chest of Gold": ["use"]    
 }
+
+async def _chest_of_gold(player):
+    player.gold += 50
+
+ITEM_USE = {
+    "Empty": None,
+    "Beer Bottle": None,
+    "Pebble": None,
+    "Chest of Gold": _chest_of_gold
+}
