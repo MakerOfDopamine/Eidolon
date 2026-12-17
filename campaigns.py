@@ -1,4 +1,5 @@
 import random
+from items import ITEMS_GLOBAL
 from util import _random
 from player import Player, Campaign, Item, Weapon, Armor
 
@@ -64,12 +65,6 @@ def _format_campaign_slot(player: Player):
             campaign_slot_string += f"> {_format_campaign_short(c)}\n"
     
         return campaign_slot_string
-
-ITEMS_GLOBAL = {
-    "Empty": Item("MISSING"),
-    "Beer Bottle": Item("Beer Bottle", "Junk"),
-    "Pebble": Item("Pebble", "Junk")
-}
 
 def _get_reward_slots(player: Player) -> int:
     # TODO add more slots later

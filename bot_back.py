@@ -7,6 +7,7 @@ from dataclasses import asdict
 from util import formatTime
 from player import Player
 from campaigns import Campaign, random_campaign
+from items import *
 import embeds
 
 async def profile(interaction: discord.Interaction) -> tuple[int, float, Player] | None:
@@ -163,6 +164,15 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
                         p.campaigns.pop(idx - 1)
                         save(value[0], p)
         
+async def inventory(interaction: discord.Interaction):
+    value = await profile(interaction)
+    
+    if value is not None:
+        await interaction.response.send_message(view=embeds.Inventory(interaction.user.id, value[2]))
+        
+async def item(interaction: discord.Interaction, item_to_view: str):
+    await interaction.response.send_message(view=embeds.ItemView(interaction.user.id, ITEMS_GLOBAL[item_to_view]))
+
 async def debug(interaction: discord.Interaction):
     value = await profile(interaction)
     

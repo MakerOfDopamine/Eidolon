@@ -1,5 +1,6 @@
 import discord
-from player import Player, Campaign
+from player import *
+from items import *
 from campaigns import _format_campaign_slot, _format_campaign_short
 
 class BasicMessage(discord.Embed):
@@ -66,10 +67,8 @@ class Camp(discord.ui.LayoutView):
             )
         ))
         
-    async def interaction_check(self, interaction: discord.Interaction):
-        if self.owner == interaction.user.id:
-            print("Hello")
-            return True
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await super().interaction_check(interaction)
                 
     '''
     @discord.ui.button(label="Go", style=discord.ButtonStyle.green)
@@ -82,3 +81,66 @@ class Camp(discord.ui.LayoutView):
         await inter.response.send_message("Cancelled", ephemeral=True)
         self.stop()
     '''
+
+class Inventory(discord.ui.LayoutView):
+    def __init__(self, owner: int, player: Player):
+        super().__init__(timeout=60)
+        
+        self.owner = owner
+        self.inventory = player.items
+        
+        icons = []
+        for i in self.inventory:
+            if isinstance(i, Item):
+                icons.append(":package:")
+            elif isinstance(i, Weapon):
+                icons.append(":sword:")
+            elif isinstance(i, Armor):
+                icons.append(":shield:")
+            elif i is None:
+                icons.append(":black_large_square:")
+            else:
+                print("wtf")
+                icons.append(":question:" )
+        
+        for i in range(32 - len(icons)):
+            icons.append(":black_large_square:")
+        
+        joined_icons = "\n".join(["".join(icons[i:i+8]) for i in range(0, 32, 8)])
+        
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(
+                "This is your inventory!\n"
+                f"You are currently carrying {len(self.inventory)} items.\n\n\n"
+            ),
+            discord.ui.TextDisplay(
+                joined_icons
+            )
+        ))
+    
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await super().interaction_check(interaction)
+
+class ItemView(discord.ui.LayoutView):
+    def __init__(self, owner: int, item: Item):
+        super().__init__(timeout=60)
+        
+        self.title = item.name
+        self.description = DESCRIPTIONS[item.name]
+        self.owner = owner
+        
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(
+                f"# {self.title}\n\n"
+                f"{self.description}"
+            )
+        ))
+        
+        action_row = discord.ui.ActionRow()
+        
+        if "use" in ITEM_FLAGS[item.name]:
+            action_row.add_item(discord.ui.Button(label="Use Item"))
+            self.add_item(action_row)
+    
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await super().interaction_check(interaction)

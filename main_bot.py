@@ -7,6 +7,7 @@ import time
 import importlib
 import bot_back
 import embeds
+from items import ITEMS_GLOBAL
 from player import Player
 from dataclasses import asdict
 
@@ -75,6 +76,22 @@ async def add_campaign(interaction: discord.Interaction, camp_length: discord.ap
 @cmd_tree.command(name="start_campaign", description="Start a campaign.")
 async def start_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
     return await bot_back.start_campaign(interaction, idx)
+
+@cmd_tree.command(name="inventory", description="View your inventory.")
+async def inventory(interaction: discord.Interaction):
+    return await bot_back.inventory(interaction)
+
+@cmd_tree.command(name="item", description="View an item description.")
+async def item(interaction: discord.Interaction, item: str):
+    if item not in ITEMS_GLOBAL:
+        return await interaction.response.send_message("That's not a valid item!")
+    return await bot_back.item(interaction, item)
+
+@item.autocomplete(name="item")
+async def item_autocomplete(interaction: discord.Interaction, selected: str):
+    print(selected)
+    sl = selected.lower()
+    return [discord.app_commands.Choice(name=i, value=i) for i in ITEMS_GLOBAL if sl in i][:25] 
 
 @cmd_tree.command(name="collect_campaign", description="Collect the rewards of a finished campaign.")
 async def collect_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):

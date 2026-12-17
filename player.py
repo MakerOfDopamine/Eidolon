@@ -208,7 +208,7 @@ class Campaign:
                     assert isinstance(i["item"], Item), "item given is not an Item"
                     item_to_add = i["item"]
                     amt_curr_items = len(player.items)
-                    if amt_curr_items < 32: # TODO change this to be a differing value based on strength
+                    if amt_curr_items >= 32: # TODO change this to be a differing value based on strength
                         voided.append(f"Your {item_to_add.name} has been voided!")
                     else:
                         player.items.append(item_to_add)
@@ -221,7 +221,8 @@ class Campaign:
                     else:
                         item_name = ["Helmet", "Chestplate", "Leggings", "Greaves"][item_to_add.type]
                     amt_curr_items = len(player.items)
-                    if amt_curr_items < 32: # TODO change this to be a differing value based on strength
+                    print(amt_curr_items)
+                    if amt_curr_items >= 32: # TODO change this to be a differing value based on strength
                         voided.append(f"Your {item_name} has been voided!")
                     else:
                         player.items.append(item_to_add)           
