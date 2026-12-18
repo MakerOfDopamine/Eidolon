@@ -1,5 +1,5 @@
 import discord
-from player import *
+import player
 from items import ITEMS_GLOBAL, DESCRIPTIONS, ITEM_FLAGS, ITEM_USE
 from campaigns import _format_campaign_slot, _format_campaign_short
 from database import *
@@ -11,7 +11,7 @@ class BasicMessage(discord.Embed):
         self.description = description
 
 class StartCampaign(discord.Embed):
-    def __init__(self, camp: Campaign, idx: int):
+    def __init__(self, camp: player.Campaign, idx: int):
         title = f"Started campaign {idx}!"
         # TODO make this not a hack (possibly refactor the title part)
         description = (
@@ -22,7 +22,7 @@ class StartCampaign(discord.Embed):
         super().__init__(title=title, description=description, color=discord.Color.green())
 
 class CollectCampaign(discord.Embed):
-    def __init__(self, camp: Campaign, idx: int, warnings: list[str] | None = None):
+    def __init__(self, camp: player.Campaign, idx: int, warnings: list[str] | None = None):
         title = f"Collected campaign {idx}!"
         description = (
             "Collected Rewards:\n"
@@ -40,21 +40,15 @@ Your current statuses are listed below.
 """
 
 class Status(discord.Embed):
-    def __init__(self, player: Player, title: str = "Your stats", description: str = f"{STATUS_STRING}"):
+    def __init__(self, player: player.Player, title: str = "Your stats", description: str = f"{STATUS_STRING}"):
         super().__init__(title=title, description=description, color=discord.Color.green())
         
         self.title = title
-        
-        self.add_field(name="STR", value=player.stats_base[0])
-        self.add_field(name="DEX", value=player.stats_base[1])
-        self.add_field(name="CON", value=player.stats_base[2])
-        self.add_field(name="INT", value=player.stats_base[3])
-        self.add_field(name="WIS", value=player.stats_base[4])
-        self.add_field(name="CHA", value=player.stats_base[5])
-        self.add_field(name="Your Money", value=player.gold)
+
+        self.add_field(name="Gold", value=player.gold)
 
 class Camp(discord.ui.LayoutView):
-    def __init__(self, owner: int, player: Player):
+    def __init__(self, owner: int, player: player.Player):
         super().__init__(timeout=60)
         
         self.owner = owner
@@ -84,19 +78,19 @@ class Camp(discord.ui.LayoutView):
     '''
 
 class Inventory(discord.ui.LayoutView):
-    def __init__(self, owner: int, player: Player):
+    def __init__(self, owner: int, pl: player.Player):
         super().__init__(timeout=60)
         
         self.owner = owner
-        self.inventory = player.items
+        self.inventory = pl.items
         
         icons = []
         for i in self.inventory:
-            if isinstance(i, Item):
+            if isinstance(i, player.Item):
                 icons.append(":package:")
-            elif isinstance(i, Weapon):
+            elif isinstance(i, player.Weapon):
                 icons.append(":sword:")
-            elif isinstance(i, Armor):
+            elif isinstance(i, player.Armor):
                 icons.append(":shield:")
             elif i is None:
                 icons.append(":black_large_square:")
@@ -123,7 +117,7 @@ class Inventory(discord.ui.LayoutView):
         return await super().interaction_check(interaction)
 
 class ItemView(discord.ui.LayoutView):
-    def __init__(self, owner: int, item: Item):
+    def __init__(self, owner: int, item: player.Item):
         super().__init__(timeout=60)
         
         self.title = item.name
@@ -148,14 +142,14 @@ class ItemView(discord.ui.LayoutView):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return await super().interaction_check(interaction)
 
-    def callback(self, item: Item):
+    def callback(self, item: player.Item):
         async def __callback(interaction: discord.Interaction):
             p = await profile(interaction)
             
             if p is not None:
                 # TODO refactor the system so that you don't have to loop over the items array every time you want to use something
                 for idx, i in enumerate(p[2].items):
-                    if isinstance(i, Item):
+                    if isinstance(i, player.Item):
                         if i.name == item.name:
                             assert ITEM_USE[item.name] is not None, "invalid use on a non-usable item"
                             print(i)
@@ -165,3 +159,6 @@ class ItemView(discord.ui.LayoutView):
                             await interaction.response.send_message("Used 1")
         
         return __callback
+
+def reload():
+    importlib.reload(player)

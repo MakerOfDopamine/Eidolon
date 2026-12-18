@@ -5,6 +5,7 @@ import sqlite3
 import os
 import importlib
 import bot_back
+import database
 import embeds
 from items import ITEMS_GLOBAL
 from player import Player
@@ -20,13 +21,13 @@ def get_new_player(user: discord.User):
     return Player(user.name, user.id)
 
 def check_exists(uid):
-    return bot_back.check_exists(uid)
+    return database.check_exists(uid)
 
 def save(uid, data):
-    return bot_back.save(uid, data)
+    return database.save(uid, data)
 
 def update_last_checked(uid, t = 0):
-    return bot_back.update_last_checked(uid, t=t)
+    return database.update_last_checked(uid, t=t)
 
 @client.event
 async def on_ready():
@@ -101,6 +102,7 @@ async def reload(interaction: discord.Interaction):
     if interaction.user.id == 777310537036857394:
         importlib.reload(bot_back)
         importlib.reload(embeds)
+        bot_back.reload()
         await interaction.response.send_message("Successfully reloaded the bot.")
     
 @cmd_tree.command(name="ping", description="Tests whether the bot is currently active.")

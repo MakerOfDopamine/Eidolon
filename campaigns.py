@@ -1,9 +1,16 @@
 import random
+import player
+import importlib
 from items import ITEMS_GLOBAL
 from util import _random
-from player import Player, Campaign, Item, Weapon, Armor
 
-def _format_campaign_reward_entry(re: dict[str, float | str | Item | Armor | Weapon]):
+Item = player.Item
+Armor = player.Armor
+Weapon = player.Weapon
+Campaign = player.Campaign
+Player = player.Player
+
+def _format_campaign_reward_entry(re: dict[str, float | str | player.Item | player.Armor | player.Weapon]):
     assert "type" in re, "broken campaign"
     match re["type"]:
         case "gold":
@@ -19,7 +26,7 @@ def _format_campaign_reward_entry(re: dict[str, float | str | Item | Armor | Wea
             else:
                 return f"> :shield: Armor"
 
-def _format_campaign_short(c: Campaign) -> str:
+def _format_campaign_short(c: player.Campaign) -> str:
     if c.start_time is not None:
         return (
             f"Started <t:{int(c.start_time)}:R>, finishing <t:{int(c.start_time + 3600 * c.duration)}:R>\n"
@@ -36,7 +43,7 @@ def _format_campaign_short(c: Campaign) -> str:
             f"{_format_campaign_reward_entry(c.rewards[2])}"
         )
 
-def _format_campaign_slot(player: Player):
+def _format_campaign_slot(player: player.Player):
     count = len(player.campaigns) 
     max_count = 3 # TODO change this!!!!!
     print("[CAMPAIGN] Player: ", player)
@@ -66,15 +73,15 @@ def _format_campaign_slot(player: Player):
     
         return campaign_slot_string
 
-def _get_reward_slots(player: Player) -> int:
+def _get_reward_slots(player: player.Player) -> int:
     # TODO add more slots later
     return 3
 
-def _random_item(player: Player) -> Item:
+def _random_item(player: player.Player) -> player.Item:
     # TODO make the item generation better
     return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])].amount(1)
 
-def _random_equipment(player: Player) -> Armor | Weapon:
+def _random_equipment(player: player.Player) -> player.Armor | player.Weapon:
     equip_type_no = random.randint(1, 5)
     match equip_type_no:
         case 1:
@@ -93,23 +100,33 @@ def _random_equipment(player: Player) -> Armor | Weapon:
     return Armor(1, equip_type_no)
 
 # TODO make campaigns not balanced like ass
-def random_campaign(player: Player, scale: int = 1, length: float = 1.0) -> Campaign:
-    rewards: list[dict[str, float | str | Item | Armor | Weapon]] = []
-    reward_slots = _get_reward_slots(player)
+def random_campaign(pl: player.Player, scale: int = 1, length: float = 1.0) -> player.Campaign:
+    rewards: list[dict[str, float | str | player.Item | player.Armor | player.Weapon]] = []
+    reward_slots = _get_reward_slots(pl)
     
     for i in range(reward_slots):
         reward_type = random.random()
         
         if reward_type < 0.60:
-            rewards.append({"type": "gold", "amount": max(1, round(scale * _random(0.7, 1.3) * 6 * (player.level * _random(0.9, 1.1) + _random(0, 2)) ** 2))})
+            rewards.append({"type": "gold", "amount": max(1, round(scale * _random(0.7, 1.3) * 6 * (pl.level * _random(0.9, 1.1) + _random(0, 2)) ** 2))})
         elif reward_type < 0.90:
-            rewards.append({"type": "item", "item": _random_item(player)})
+            rewards.append({"type": "item", "item": _random_item(pl)})
         else:
-            rewards.append({"type": "equipment", "item": _random_equipment(player)})
+            rewards.append({"type": "equipment", "item": _random_equipment(pl)})
     
     return Campaign(
-        level=player.level, 
+        level=pl.level, 
         start_time=None, 
         duration=length, 
         rewards=rewards
     )
+
+def reload():
+    global Item, Armor, Weapon, Player, Campaign
+    importlib.reload(player) 
+    
+    Item = player.Item
+    Armor = player.Armor
+    Weapon = player.Weapon
+    Campaign = player.Campaign
+    Player = player.Player

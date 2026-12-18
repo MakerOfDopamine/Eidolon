@@ -35,14 +35,12 @@ class Item:
 class Armor:
     level: int
     type: int
-    bonuses_stats: list[int] = field(default_factory=list)
     bonuses_base: dict[str, int] = field(default_factory=dict)
     bonuses_extra: list[tuple[str, int | float]] = field(default_factory=list)
     new: bool = True
     
     def __post_init__(self) -> None:
         print("[ARMOR] Post initialization bonuses:")
-        print(self.bonuses_stats)
         print(self.bonuses_base)
         if self.new:
             # STR, DEX, CON, INT, WIS, CHA
@@ -53,21 +51,7 @@ class Armor:
                 "health": 0
             }
             
-            self.roll_base_stats()
             self.roll_bonus_stats()
-    
-    def roll_base_stats(self) -> None:
-        sp_available = math.log(self.level + 1) / math.log(1.5)
-        if sp_available < 100:
-            for _ in range(math.floor(sp_available) + (1 if _chance(sp_available % 1) else 0)):
-                self.bonuses_stats[random.randint(0, 5)] += 1
-        else:
-            remaining = math.floor(sp_available) + (1 if _chance(sp_available % 1) else 0)
-            for i in range(5):
-                c = random.binomialvariate(remaining, 1 / (6-i))
-                self.bonuses_stats[i] = c
-                remaining -= c
-            self.bonuses_stats[5] = remaining
 
     def roll_bonus_stats(self) -> None:
         self.bonuses_base["defense"] = round(self.level ** 1.1 * _random(0.7, 1.4))
@@ -78,7 +62,6 @@ class Armor:
         return cls(
             level=int(d["level"]),
             type=int(d["type"]),
-            bonuses_stats=d["bonuses_stats"],
             bonuses_base=d["bonuses_base"],
             bonuses_extra=d["bonuses_extra"],
             new=False 
@@ -87,7 +70,6 @@ class Armor:
 @dataclass
 class Weapon:
     level: int
-    bonuses_stats: list[int] = field(default_factory=list)
     bonuses_base: dict[str, int] = field(default_factory=dict)
     bonuses_extra: list[tuple[str, int | float]] = field(default_factory=list)
     new: bool = True
@@ -95,30 +77,14 @@ class Weapon:
     def __post_init__(self) -> None:
         # STR, DEX, CON, INT, WIS, CHA
         print("[WEAPON] Post initialization bonuses:")
-        print(self.bonuses_stats)
         print(self.bonuses_base)
         if self.new:
-            self.bonuses_stats = [0, 0, 0, 0, 0, 0]
             self.bonuses_base = {
                 "attack": 0,
                 "strength": 0
             }
         
-            self.roll_base_stats()
             self.roll_bonus_stats()
-    
-    def roll_base_stats(self) -> None:
-        sp_available = math.log(self.level + 1) / math.log(1.5)
-        if sp_available < 100:
-            for _ in range(math.floor(sp_available) + (1 if _chance(sp_available % 1) else 0)):
-                self.bonuses_stats[random.randint(0, 5)] += 1
-        else:
-            remaining = math.floor(sp_available) + (1 if _chance(sp_available % 1) else 0)
-            for i in range(5):
-                c = random.binomialvariate(remaining, 1 / (6-i))
-                self.bonuses_stats[i] = c
-                remaining -= c
-            self.bonuses_stats[5] = remaining
     
     def roll_bonus_stats(self) -> None:
         self.bonuses_base["attack"] = round(self.level ** 1.15 * 5 * _random(0.7, 1.4))
@@ -128,7 +94,6 @@ class Weapon:
     def from_dict(cls, d):
         return cls(
             level=int(d["level"]),
-            bonuses_stats=d["bonuses_stats"],
             bonuses_base=d["bonuses_base"],
             bonuses_extra=d["bonuses_extra"],
             new=False
@@ -256,7 +221,7 @@ class Player:
     gold: int = 0
     xp: int = 0
     level: int = 1
-    stats_base: list[int] = field(default_factory=list)
+    version: str = "v1"
     equipment: list[Armor | None] = field(default_factory=list)
     weapon: Weapon | None = None
     items: list[Armor | Weapon | Item | None] = field(default_factory=list)
@@ -265,32 +230,6 @@ class Player:
      
     def __post_init__(self) -> None:
         self.equipment = [None, None, None, None]
-        if self.new: self.roll_stats_base()
-    
-    def roll_stats_base(self, point_override: int | None = None) -> None:
-        self.stats_base = [0, 0, 0, 0, 0, 0]
-        self.points = point_override if point_override else 72 + math.ceil(math.log(self.level) / math.log(1.5))
-
-        if self.points < 500:
-            self.stats_base = [8, 8, 8, 8, 8, 8]
-            remaining = self.points - 48
-            if remaining < 0:
-                print("[player] ROLLING A CHARACTER WITH LESS BASE POINTS THAN 48!")
-                print("[player] Actual rolled value:", point_override)
-            while remaining > 0:
-                chosen = random.randint(0, 5)
-                if self.stats_base[chosen] < 18 or sum(self.stats_base) >= (18 * 6):
-                    self.stats_base[chosen] += 1
-                    remaining -= 1
-        else:
-            remaining = self.points
-            for i in range(5):
-                c = random.binomialvariate(remaining, 1 / (6-i))
-                self.stats_base[i] = c
-                remaining -= c
-            self.stats_base[5] = remaining
-        
-        self.new = False
     
     def add_campaign(self, campaign: Campaign) -> bool:
         """
@@ -318,13 +257,16 @@ class Player:
     
     @classmethod
     def from_dict(cls, d):
+        if "version" not in d:
+            d["version"] = "v1"
+            
         return cls(
             name=d["name"],
             pid=int(d["pid"]),
             hp=int(d["hp"]),
             gold=int(d["gold"]),
             level=d["level"],
-            stats_base=d["stats_base"],
+            version=d["version"],
             equipment=[None if i is None else Armor.from_dict(i) for i in d["equipment"]],
             weapon=(None if d["weapon"] is None else Weapon.from_dict(d["weapon"])),
             items=[None if i is None else Player.fix(i) for i in d["items"]],

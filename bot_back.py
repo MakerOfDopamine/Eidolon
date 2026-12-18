@@ -1,74 +1,71 @@
 import discord
 import sqlite3
 import time
-import json
 import importlib
+import player
+import database
 from dataclasses import asdict
 from util import formatTime
-from player import Player
 from campaigns import Campaign, random_campaign
-from database import *
 from items import ITEMS_GLOBAL
 import embeds
 
 async def collect(interaction: discord.Interaction):
     global db
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     if value is not None:
         last_checked = value[1]
         time_elapsed = time.time() - last_checked
-        update_last_checked(interaction.user.id)
+        database.update_last_checked(interaction.user.id)
         db.commit()
         await interaction.response.send_message(f"The last time you ran this command was {formatTime(time_elapsed)} ago")
 
 async def status(interaction: discord.Interaction):
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     
     if value is not None:
         await interaction.response.send_message(embed=embeds.Status(value[2]))
 
 async def reroll(interaction: discord.Interaction):
     global db
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     
     if value is not None:
-        value[2].roll_stats_base()
         # TODO fix this line
         #save(interaction.user.id, cached_rows[interaction.user.id][2])
         await interaction.response.send_message(embed=embeds.Status(value[2], title="Rerolled your stats!"))
 
 async def create_profile(interaction: discord.Interaction):
     global db
-    exists = get(interaction.user.id) is not None
+    exists = database.get(interaction.user.id) is not None
     
     if exists:
         await interaction.response.send_message("You already have a profile!")
     else:
-        p = Player(interaction.user.name, interaction.user.id)
-        p.roll_stats_base()
-        save(interaction.user.id, p)
-        update_last_checked(interaction.user.id)
+        p = player.Player(interaction.user.name, interaction.user.id)
+        database.save(interaction.user.id, p)
+        database.update_last_checked(interaction.user.id)
         db.commit()
         
         # TODO make this an actual introduction
         await interaction.response.send_message("Profile created! Try /status, /camp, or one of the slash commands with /campaign!")
     
 async def camp(interaction: discord.Interaction):
-    value = await profile(interaction)
+    value = await database.profile(interaction)
         
     if value is not None:
         await interaction.response.send_message(view=embeds.Camp(interaction.user.id, value[2]))
 
 async def add_campaign(interaction: discord.Interaction, camp_length: float):
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     if value is not None:
         value[2].add_campaign(random_campaign(value[2], length=camp_length))
-        save(value[0], value[2])
+        database.save(value[0], value[2])
         print("[ADD CAMPAIGN] saved")
         await interaction.response.send_message("did it")
 
 async def start_campaign(interaction: discord.Interaction, idx: int):
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     
     if value is not None:
         p = value[2]
@@ -79,14 +76,14 @@ async def start_campaign(interaction: discord.Interaction, idx: int):
         else:
             started = p.campaigns[idx - 1].start()
             if started:
-                save(value[0], p)
+                database.save(value[0], p)
                 await interaction.response.send_message(embed=embeds.StartCampaign(p.campaigns[idx - 1], idx))
             else:
                 await interaction.response.send_message("Your campaign failed to start for whatever reason!", ephemeral=True) 
 
 async def collect_campaign(interaction: discord.Interaction, idx: int):
     # PLACEHOLDER for now!
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     
     if value is not None:
         p = value[2]
@@ -104,7 +101,7 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
                     case 0:
                         await interaction.response.send_message(embed=embeds.CollectCampaign(p.campaigns[idx - 1], idx)) 
                         p.campaigns.pop(idx - 1)
-                        save(value[0], p)
+                        database.save(value[0], p)
                     case 1:
                         print("what")
                         print(res)
@@ -112,10 +109,10 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
                     case 2:
                         await interaction.response.send_message(embed=embeds.CollectCampaign(p.campaigns[idx - 1], idx, res))
                         p.campaigns.pop(idx - 1)
-                        save(value[0], p)
+                        database.save(value[0], p)
         
 async def inventory(interaction: discord.Interaction):
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     
     if value is not None:
         await interaction.response.send_message(view=embeds.Inventory(interaction.user.id, value[2]))
@@ -124,14 +121,21 @@ async def item(interaction: discord.Interaction, item_to_view: str):
     await interaction.response.send_message(view=embeds.ItemView(interaction.user.id, ITEMS_GLOBAL[item_to_view]))
 
 async def debug(interaction: discord.Interaction):
-    value = await profile(interaction)
+    value = await database.profile(interaction)
     
     if value is not None:
-        save(value[0], value[2])
+        database.save(value[0], value[2])
         print("[DEBUG] Saved")
         return await camp(interaction)
     #await interaction.response.send_message(embed=embeds.BasicMessage("sample text", "meow mrrp uwu"))
     
+def reload():
+    importlib.reload(player)
+    importlib.reload(database)
+    importlib.reload(embeds)
+    embeds.reload()
+    database.reload()
+
 db = sqlite3.connect("eidolon.db")
 
 # TODO re-implement caching in a not horrible way
