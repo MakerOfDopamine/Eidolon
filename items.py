@@ -15,14 +15,15 @@ DESCRIPTIONS = {
 }
 
 ITEM_FLAGS = {
-    "Empty": [],
+    "Empty": ["empty"],
     "Beer Bottle": [],
     "Pebble": [],
     "Chest of Gold": ["use"]    
 }
 
-async def _chest_of_gold(player):
+def _chest_of_gold(player):
     player.gold += 50
+    return player
 
 ITEM_USE = {
     "Empty": None,

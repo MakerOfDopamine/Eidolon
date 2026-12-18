@@ -1,9 +1,8 @@
 import discord
+import time
 import dotenv
 import sqlite3
-import json
 import os
-import time
 import importlib
 import bot_back
 import embeds
@@ -89,9 +88,8 @@ async def item(interaction: discord.Interaction, item: str):
 
 @item.autocomplete(name="item")
 async def item_autocomplete(interaction: discord.Interaction, selected: str):
-    print(selected)
     sl = selected.lower()
-    return [discord.app_commands.Choice(name=i, value=i) for i in ITEMS_GLOBAL if sl in i][:25] 
+    return [discord.app_commands.Choice(name=i, value=i) for i in ITEMS_GLOBAL if sl in i.lower()][:25] 
 
 @cmd_tree.command(name="collect_campaign", description="Collect the rewards of a finished campaign.")
 async def collect_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
@@ -104,6 +102,13 @@ async def reload(interaction: discord.Interaction):
         importlib.reload(bot_back)
         importlib.reload(embeds)
         await interaction.response.send_message("Successfully reloaded the bot.")
+    
+@cmd_tree.command(name="ping", description="Tests whether the bot is currently active.")
+async def ping(interaction: discord.Interaction):
+    t = time.time()
+    await interaction.response.send_message("Ping!")
+    time_taken = time.time() - t
+    await interaction.edit_original_response(content=f"Ping! ({round(time_taken * 1000)}ms)")
 
 ###################################################
 #                                                 #

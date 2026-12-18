@@ -154,11 +154,14 @@ class ItemView(discord.ui.LayoutView):
             
             if p is not None:
                 # TODO refactor the system so that you don't have to loop over the items array every time you want to use something
-                for i in p[2].items:
+                for idx, i in enumerate(p[2].items):
                     if isinstance(i, Item):
                         if i.name == item.name:
                             assert ITEM_USE[item.name] is not None, "invalid use on a non-usable item"
-                            ITEM_USE[item.name](p[2])
-                            i = i.less(1)
+                            print(i)
+                            new_player = ITEM_USE[item.name](p[2])
+                            new_player.items[idx] = i.less(1)
+                            save(p[0], new_player)
+                            await interaction.response.send_message("Used 1")
         
         return __callback

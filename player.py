@@ -24,6 +24,7 @@ class Item:
     
     @classmethod
     def from_dict(cls, d):
+        print(d)
         return cls(
             name=d["name"],
             category=d["category"],
@@ -304,6 +305,18 @@ class Player:
         return True
     
     @classmethod
+    def fix(cls, d):
+        if "name" in d:
+            return Item.from_dict(d)
+        elif "type" in d:
+            return Armor.from_dict(d)
+        elif "bonuses_stats" in d:
+            return Weapon.from_dict(d)
+        else:
+            print("Player from dict,", d)
+            raise ValueError(f"Incorrect class, {type(d)}")
+    
+    @classmethod
     def from_dict(cls, d):
         return cls(
             name=d["name"],
@@ -314,7 +327,7 @@ class Player:
             stats_base=d["stats_base"],
             equipment=[None if i is None else Armor.from_dict(i) for i in d["equipment"]],
             weapon=(None if d["weapon"] is None else Weapon.from_dict(d["weapon"])),
-            items=[None if i is None else Item.from_dict(i) for i in d["items"]],
+            items=[None if i is None else Player.fix(i) for i in d["items"]],
             campaigns=[Campaign.from_dict(i) for i in d["campaigns"]],
             new=False
         )
