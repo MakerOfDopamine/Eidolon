@@ -110,7 +110,35 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
                         await interaction.response.send_message(embed=embeds.CollectCampaign(p.campaigns[idx - 1], idx, res))
                         p.campaigns.pop(idx - 1)
                         database.save(value[0], p)
+
+async def item_inspect(interaction: discord.Interaction, slot_no: int):
+    p = await database.profile(interaction)
+    
+    if p is not None:
+        slot_to_get = slot_no - 1
+        amt_items = len(p[2].items)
         
+        if slot_to_get < amt_items:
+            return await interaction.response.send_message(view=embeds.ItemInspect(pl=p[2], slot_id=slot_to_get))
+        else:
+            return await interaction.response.send_message("That slot is empty!", ephemeral=True)
+
+async def add_item(interaction: discord.Interaction, item: str):
+    p = await database.profile(interaction)
+        
+    if p is not None:
+        pl = p[2]
+        for idx, i in enumerate(pl.items):
+            if isinstance(i, player.Item):
+                if i.name == item:
+                    pl.items[idx] = i.more(1)
+                    database.save(p[0], pl)
+                    return
+        
+        pl.items.append(ITEMS_GLOBAL[item].amount(1))
+        database.save(p[0], pl)
+        return
+
 async def inventory(interaction: discord.Interaction):
     value = await database.profile(interaction)
     

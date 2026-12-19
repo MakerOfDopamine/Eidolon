@@ -92,6 +92,21 @@ async def item_autocomplete(interaction: discord.Interaction, selected: str):
     sl = selected.lower()
     return [discord.app_commands.Choice(name=i, value=i) for i in ITEMS_GLOBAL if sl in i.lower()][:25] 
 
+@cmd_tree.command(name="item_inspect", description="Inspect an item in your inventory slot.")
+async def item_inspect(interaction: discord.Interaction, slot_no: discord.app_commands.Range[int, 1, 36]):
+    return await bot_back.item_inspect(interaction, slot_no)
+
+@cmd_tree.command(name="add_item", description="[DEBUG] adds an item to your inventory.")
+async def add_item(interaction: discord.Interaction, item: str):
+    if item not in ITEMS_GLOBAL:
+        return await interaction.response.send_message("That's not a valid item!")
+    return await bot_back.add_item(interaction, item)
+
+@add_item.autocomplete(name="item")
+async def add_item_autocorrect(interaction: discord.Interaction, selected: str):
+    sl = selected.lower()
+    return [discord.app_commands.Choice(name=i, value=i) for i in ITEMS_GLOBAL if sl in i.lower()][:25] 
+
 @cmd_tree.command(name="collect_campaign", description="Collect the rewards of a finished campaign.")
 async def collect_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
     return await bot_back.collect_campaign(interaction, idx)

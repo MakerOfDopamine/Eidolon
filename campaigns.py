@@ -11,6 +11,7 @@ Campaign = player.Campaign
 Player = player.Player
 
 def _format_campaign_reward_entry(re: dict[str, float | str | player.Item | player.Armor | player.Weapon]):
+    print("------", re, "------")
     assert "type" in re, "broken campaign"
     match re["type"]:
         case "gold":

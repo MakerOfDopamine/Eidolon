@@ -21,6 +21,10 @@ class Item:
         if self.count <= 0:
             return None
         return self
+
+    def more(self, am: int) -> Item | None:
+        self.count += am
+        return self
     
     @classmethod
     def from_dict(cls, d):
@@ -43,8 +47,6 @@ class Armor:
         print("[ARMOR] Post initialization bonuses:")
         print(self.bonuses_base)
         if self.new:
-            # STR, DEX, CON, INT, WIS, CHA
-            self.bonuses_stats = [0, 0, 0, 0, 0, 0]
             
             self.bonuses_base = {
                 "defense": 0,
@@ -191,7 +193,8 @@ class Campaign:
                     if isinstance(item_to_add, Weapon):
                         item_name = "Weapon"
                     else:
-                        item_name = ["Helmet", "Chestplate", "Leggings", "Greaves"][item_to_add.type]
+                        print(type(item_to_add), item_to_add.type)
+                        item_name = ["wtf", "Helmet", "Chestplate", "Leggings", "Greaves"][item_to_add.type]
                     amt_curr_items = len(player.items)
                     print(amt_curr_items)
                     if amt_curr_items >= 32: # TODO change this to be a differing value based on strength

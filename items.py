@@ -1,7 +1,7 @@
 from player import Item
 
 ITEMS_GLOBAL = {
-    "Empty": Item("MISSING"),
+    "Empty": Item("Empty"),
     "Beer Bottle": Item("Beer Bottle", "Junk"),
     "Pebble": Item("Pebble", "Junk"),
     "Chest of Gold": Item("Chest of Gold", "Treasure")
