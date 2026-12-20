@@ -27,24 +27,24 @@ def _format_campaign_reward_entry(re: dict[str, float | str | player.Item | play
             else:
                 return f"> :shield: Armor"
 
-def _format_campaign_short(c: player.Campaign) -> str:
+def _format_campaign_short(c: player.Campaign, short: bool = False) -> str:
     if c.start_time is not None:
         return (
             f"Started <t:{int(c.start_time)}:R>, finishing <t:{int(c.start_time + 3600 * c.duration)}:R>\n"
-            f"{_format_campaign_reward_entry(c.rewards[0])}\n"
-            f"{_format_campaign_reward_entry(c.rewards[1])}\n"
-            f"{_format_campaign_reward_entry(c.rewards[2])}"
+            "" if short else f"{_format_campaign_reward_entry(c.rewards[0])}\n"
+            "" if short else f"{_format_campaign_reward_entry(c.rewards[1])}\n"
+            "" if short else f"{_format_campaign_reward_entry(c.rewards[2])}"
         )
     else:
         # TODO make this work with more than 3 campaign rewards
         return (
             f"Not started yet\n"
-            f"{_format_campaign_reward_entry(c.rewards[0])}\n"
-            f"{_format_campaign_reward_entry(c.rewards[1])}\n"
-            f"{_format_campaign_reward_entry(c.rewards[2])}"
+            "" if short else f"{_format_campaign_reward_entry(c.rewards[0])}\n"
+            "" if short else f"{_format_campaign_reward_entry(c.rewards[1])}\n"
+            "" if short else f"{_format_campaign_reward_entry(c.rewards[2])}"
         )
 
-def _format_campaign_slot(player: player.Player):
+def _format_campaign_slot(player: player.Player, short: bool = False):
     count = len(player.campaigns) 
     max_count = 3 # TODO change this!!!!!
     print("[CAMPAIGN] Player: ", player)
@@ -56,21 +56,20 @@ def _format_campaign_slot(player: player.Player):
         print("[CAMPAIGN FORMAT]: list of campaigns: ", player.campaigns)
         
         return (
-            f"### {count} / {max_count} ongoing campaigns:\n"
+            f"### {count} / {max_count} ongoing campaigns:{"" if short else "\n"}"
             f"Campaign 1:{" Finished!" if first_line.is_done() else ""}\n"
-            f"> {_format_campaign_short(first_line)}\n"
+            f"{" " if short else "> "}{_format_campaign_short(first_line, short)}\n"
             f"Campaign 2:{" Finished!" if second_line.is_done() else ""}\n"
-            f"> {_format_campaign_short(second_line)}\n"
+            f"{" " if short else "> "}{_format_campaign_short(second_line, short)}\n"
             "...\n"
             f"Campaign {count}:{" Finished!" if last_line.is_done() else ""}\n"
-            f"> {_format_campaign_short(last_line)}"
+            f"{" " if short else "> "}{_format_campaign_short(last_line, short)}"
         )
     else:
         campaign_slot_string = f"### {count} / {max_count} ongoing campaigns: \n"
-        
         for i, c in enumerate(player.campaigns):
-            campaign_slot_string += f"Campaign {i + 1}:{" Finished!" if c.is_done() else ""}\n"
-            campaign_slot_string += f"> {_format_campaign_short(c)}\n"
+            campaign_slot_string += f"Campaign {i + 1}:{" Finished!" if c.is_done() else ""}{"" if short else "\n"}"
+            campaign_slot_string += f"{" " if short else "> "}{_format_campaign_short(c, short)}\n"
     
         return campaign_slot_string
 

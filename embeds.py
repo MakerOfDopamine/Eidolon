@@ -58,6 +58,9 @@ class Camp(discord.ui.LayoutView):
             discord.ui.TextDisplay(
                 "## Your Camp\n"
                 "This is your camp. Your summary of stuff lives here.\n"
+            ),
+            discord.ui.Separator(),
+            discord.ui.TextDisplay(
                 f"{_format_campaign_slot(player)}"
             )
         ))
@@ -247,6 +250,10 @@ class ItemInspect(discord.ui.LayoutView):
                             await interaction.response.send_message(f"Used {item.name}.", )
         
         return __callback
+
+class Dungeon(discord.ui.LayoutView):
+    def __init__(self, dungeon: player.Dungeon, pl: player.Player) -> None:
+        super().__init__(timeout=120)
 
 def reload():
     importlib.reload(player)

@@ -148,6 +148,29 @@ async def inventory(interaction: discord.Interaction):
 async def item(interaction: discord.Interaction, item_to_view: str):
     await interaction.response.send_message(view=embeds.ItemView(interaction.user.id, ITEMS_GLOBAL[item_to_view]))
 
+async def start_dungeon(interaction: discord.Interaction):
+    global dungeons_in_progress
+    p = await database.profile(interaction)
+    
+    if p is not None:
+        if p[0] in dungeons_in_progress:
+            await continue_dungeon(interaction, nocheck=True)
+        else:
+            dungeon = player.Dungeon(p[2])
+            dungeons_in_progress[p[0]] = dungeon
+            await interaction.response.send_message(view=embeds.Dungeon(dungeon=dungeon, pl=p[2]))
+
+async def continue_dungeon(interaction: discord.Interaction, nocheck = False):
+    global dungeons_in_progress
+    if not nocheck:
+        p = await database.profile(interaction)
+        
+        if p is None:
+            return
+    
+    dungeon = dungeons_in_progress[p[0]]
+    await interaction.response.send_message(view=embeds.Dungeon(dungeon=dungeon, pl=p[2]))
+
 async def debug(interaction: discord.Interaction):
     value = await database.profile(interaction)
     
@@ -165,6 +188,7 @@ def reload():
     database.reload()
 
 db = sqlite3.connect("eidolon.db")
+dungeons_in_progress = {}
 
 # TODO re-implement caching in a not horrible way
 # manually check for columns that have been added because sqlite is an ass and doesn't let you dynamically update

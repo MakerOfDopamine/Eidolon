@@ -1,39 +1,12 @@
 from __future__ import annotations
+from typing import Any
 import math
 import random
 import time
 import json
 from util import _random, _chance
 from dataclasses import dataclass, field, asdict
-
-@dataclass
-class Item:
-    name: str = "MISSING"
-    category: str = "MISSING"
-    count: int = 0
-    
-    def amount(self, am: int) -> Item:
-        self.count = am
-        return self
-
-    def less(self, am: int) -> Item | None:
-        self.count -= am
-        if self.count <= 0:
-            return None
-        return self
-
-    def more(self, am: int) -> Item | None:
-        self.count += am
-        return self
-    
-    @classmethod
-    def from_dict(cls, d):
-        print(d)
-        return cls(
-            name=d["name"],
-            category=d["category"],
-            count=int(d["count"])
-        )
+from items import *
     
 @dataclass
 class Armor:
@@ -245,6 +218,35 @@ class Player:
         
         self.campaigns.append(campaign)
         return True
+
+    def attack(self) -> int:
+        base_attack = 1
+        base_attack += self.level
+        if self.weapon is not None:
+            base_attack += self.weapon.bonuses_base["attack"]
+            base_attack *= (1 + 0.01 * self.weapon.bonuses_base["strength"])
+        
+        return round(base_attack)
+    
+    def armor(self) -> int:
+        base_armor = 0
+        base_armor += self.level
+        
+        for i in self.equipment:
+            if i is not None:
+                base_armor += i.bonuses_base["defense"]
+        
+        return math.floor(math.sqrt(base_armor))
+                
+    def max_hp(self) -> int:
+        base_mhp = 100
+        base_mhp += 5 * self.level
+        
+        for i in self.equipment:
+            if i is not None:
+                base_mhp += i.bonuses_base["health"]
+        
+        return base_mhp
     
     @classmethod
     def fix(cls, d):
@@ -276,3 +278,55 @@ class Player:
             campaigns=[Campaign.from_dict(i) for i in d["campaigns"]],
             new=False
         )
+
+class Enemy:
+    def __init__(self, level: int = 1) -> None:
+        # TODO balance these numbers
+        self.strength = 1 + level
+        self.armor = math.floor(math.sqrt(level - 3))
+        self.hp = 5 + (1 + 0.1 * level) * _random(5, 7)
+    
+    def fight(self, pl: Player) -> Player | None:
+        hp_a = pl.hp
+        hp_b = self.hp
+        
+        str_pl = pl.attack()
+        def_pl = pl.armor()
+        
+        if pl.attack() < self.armor:
+            return None
+        
+        while hp_a > 0 and hp_b > 0:
+            hp_a -= self.strength - def_pl
+            hp_b -= str_pl - self.armor
+        
+        pl.hp = hp_a
+        return pl
+        
+class Dungeon:
+    def __init__(self, pl: Player) -> None:
+        # TODO make the dungeon better
+        # also me when i have to Any
+        self.position: list[list[Any]] = [[None for _ in range(5)] for _ in range(5)]
+        self.player = pl
+    
+    def generate_position(self) -> None:
+        for i in range(5):
+            for j in range(5):
+                tile = random.random()
+                if tile < 0.05:
+                    match random.randint(1, 3):
+                        case 0:
+                            self.position[i][j] = ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])].amount(random.randint(1, math.floor(math.sqrt(self.player.level))))
+                        case 1:
+                            self.position[i][j] = Armor(max(self.player.level + random.randint(-2, 2), 1), random.randint(1, 4))
+                        case 2:
+                            self.position[i][j] = Weapon(max(self.player.level + random.randint(-2, 2), 1))
+                elif tile < 0.25:
+                    self.position[i][j] = "#"
+                elif tile < 0.4:
+                    self.position[i][j] = Enemy(self.player.level)
+                else:
+                    self.position[i][j] = "."
+        
+        

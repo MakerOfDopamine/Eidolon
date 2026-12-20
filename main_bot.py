@@ -111,6 +111,10 @@ async def add_item_autocorrect(interaction: discord.Interaction, selected: str):
 async def collect_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
     return await bot_back.collect_campaign(interaction, idx)
 
+@cmd_tree.command(name="start_dungeon", description="Starts a dungeon at your level.")
+async def start_dungeon(interaction: discord.Interaction):
+    return await bot_back.start_dungeon(interaction)
+
 @cmd_tree.command(name="reload", description="Reloads the bot.")
 async def reload(interaction: discord.Interaction):
     print(interaction.user.id)
