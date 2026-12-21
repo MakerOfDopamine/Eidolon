@@ -17,8 +17,6 @@ class Armor:
     new: bool = True
     
     def __post_init__(self) -> None:
-        print("[ARMOR] Post initialization bonuses:")
-        print(self.bonuses_base)
         if self.new:
             
             self.bonuses_base = {
@@ -51,8 +49,6 @@ class Weapon:
     
     def __post_init__(self) -> None:
         # STR, DEX, CON, INT, WIS, CHA
-        print("[WEAPON] Post initialization bonuses:")
-        print(self.bonuses_base)
         if self.new:
             self.bonuses_base = {
                 "attack": 0,
@@ -240,7 +236,7 @@ class Player:
                 
     def max_hp(self) -> int:
         base_mhp = 100
-        base_mhp += 5 * self.level
+        base_mhp += 5 * (self.level - 1)
         
         for i in self.equipment:
             if i is not None:
@@ -283,7 +279,7 @@ class Enemy:
     def __init__(self, level: int = 1) -> None:
         # TODO balance these numbers
         self.attack = 1 + level
-        self.armor = math.floor(math.sqrt(level - 3))
+        self.armor = math.floor(math.sqrt(max(0, level - 3)))
         self.hp = 5 + (1 + 0.1 * level) * _random(5, 7)
     
     def fight(self, pl: Player) -> Player | None:
@@ -312,6 +308,7 @@ class Dungeon:
         self.player = pl
         self.player_pos = (0, 4)
         self.SIZE = 5
+        self.floor = 1
         self.notice = ""
     
     def generate_position(self) -> None:
@@ -336,10 +333,8 @@ class Dungeon:
                     self.position[i][j] = Enemy(self.player.level)
                 else:
                     self.position[i][j] = "."
-              
-        # idk why I wrote this      
-        #self.position[self.SIZE - 1][0] = "X"
-        #self.position[0][self.SIZE - 1] = "*"
+
+        self.position[0][self.SIZE - 1] = "*"
         
         # Pathfind the thing to make sure the dungeon isn't fucking impossible
         self.path = [[False for _ in range(5)] for _ in range(5)]
@@ -395,5 +390,14 @@ class Dungeon:
                     else:
                         self.notice = f"The {"weapon" if isinstance(sq_to_move, Weapon) else "armor"} you just picked up was voided because your inventory was full!"
                         self.position[new_x][new_y] = "."
+        else:
+            self.notice = "You can't walk outside the map!"
         
+        if self.player_pos == (4, 4):
+            if self.floor == 3:
+                print("TODO exit gracefully")
+                return self, "You finished the dungeon!"
+            else:
+                self.floor += 1
+                
         return self, self.notice
