@@ -92,7 +92,7 @@ class InventoryRow(discord.ui.LayoutView):
                 text_string.append(f":package: {i.count}x {i.name}")
             elif isinstance(i, player.Weapon):
                 # TODO make these names better
-                text_string.append(f":sword: LV. {i.level} Sword")
+                text_string.append(f":crossed_swords: LV. {i.level} Sword")
             elif isinstance(i, player.Armor):
                 text_string.append(f":shield: LV. {i.level} Shield")
             elif i is None:
@@ -120,7 +120,7 @@ class Inventory(discord.ui.LayoutView):
             if isinstance(i, player.Item):
                 icons.append(":package:")
             elif isinstance(i, player.Weapon):
-                icons.append(":sword:")
+                icons.append(":crossed_swords:")
             elif isinstance(i, player.Armor):
                 icons.append(":shield:")
             elif i is None:
@@ -253,11 +253,13 @@ class ItemInspect(discord.ui.LayoutView):
         return __callback
 
 class Dungeon(discord.ui.LayoutView):
-    def __init__(self, dungeon: player.Dungeon, pl: player.Player) -> None:
+    def __init__(self, owner: int, dungeon: player.Dungeon, pl: player.Player) -> None:
         super().__init__(timeout=120)
         
+        self.owner = owner
         self.pl = pl
         self.dungeon = dungeon
+        self.finished = False
         self.facing = 0
         
         self.name = discord.ui.TextDisplay(
@@ -272,16 +274,35 @@ class Dungeon(discord.ui.LayoutView):
             self.get_board()
         )
         
+        self.movement_buttons = discord.ui.ActionRow()
+        self.movement_up = discord.ui.Button(emoji="⬆️")
+        self.movement_up.callback = self.get_move_callback(0)
+        self.movement_right = discord.ui.Button(emoji="➡️")
+        self.movement_right.callback = self.get_move_callback(1)
+        self.movement_down = discord.ui.Button(emoji="⬇️")
+        self.movement_down.callback = self.get_move_callback(2)
+        self.movement_left = discord.ui.Button(emoji="⬅️")
+        self.movement_left.callback = self.get_move_callback(3)
+        
+        self.movement_buttons.add_item(self.movement_up)
+        self.movement_buttons.add_item(self.movement_right)
+        self.movement_buttons.add_item(self.movement_down)
+        self.movement_buttons.add_item(self.movement_left)
+        
         self.container = discord.ui.Container(
             self.name,
             self.status,
             discord.ui.Separator(),
             self.board,
+            self.movement_buttons
         )
         
         self.add_item(
             self.container
         )
+    
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.owner
     
     def get_healthbar(self):
         PROGRESS = " ▏▎▍▌▋▊▉"
@@ -289,27 +310,25 @@ class Dungeon(discord.ui.LayoutView):
         length = 10 + math.floor(math.log10(max(max_hp, 1) / 100))
         
         proportion = self.pl.hp / max_hp * length
-        wh, fr = int(proportion), proportion % 1
+        wh, fr = int(proportion), math.floor((proportion % 1) * 8)
         
-        healthbar_str = "█" * wh + PROGRESS[math.floor(fr * 8)]
+        healthbar_str = "█" * wh + (PROGRESS[fr] if fr else "")
         return f"HP: {self.pl.hp} / {max_hp} |" + healthbar_str + "|"
 
     def get_prediction(self, en: player.Enemy):
         prediction = en.fight(self.pl)
         base_str = (
-            f"Player: :heart: {self.pl.hp} :sword: {self.pl.attack()} :shield: {self.pl.armor()}\n"
-            f"Enemy: :heart: {en.hp} :sword: {en.attack} :shield: {en.armor}\n"
+            f"Player: :heart: {self.pl.hp} :crossed_swords: {self.pl.attack()} :shield: {self.pl.armor()}\n"
+            f"Enemy: :heart: {en.hp} :crossed_swords: {en.attack} :shield: {en.armor}\n"
         )
         
         if prediction is None:
             return base_str + "You cannot fight this enemy yet!"
         else:
-            final_hp = prediction.hp
-            
-            if final_hp <= 0:
+            if prediction <= 0:
                 damage_str = "This fight would kill you."
             else:
-                damage_str = f"This fight would take {self.pl.hp - final_hp} damage."
+                damage_str = f"This fight would take {self.pl.hp - prediction} damage."
             
             return base_str + damage_str
     
@@ -325,6 +344,8 @@ class Dungeon(discord.ui.LayoutView):
                             dungeon_str += ":rabbit:"
                         elif self.dungeon.position[i-1][j-1] == ".":
                             dungeon_str += ":black_large_square:"
+                        elif self.dungeon.position[i-1][j-1] == "*":
+                            dungeon_str += ":triangular_flag_on_post:"
                         elif self.dungeon.position[i-1][j-1] == "#":
                             dungeon_str += ":stop_button:"
                         elif isinstance(self.dungeon.position[i-1][j-1], player.Item):
@@ -332,7 +353,9 @@ class Dungeon(discord.ui.LayoutView):
                         elif isinstance(self.dungeon.position[i-1][j-1], player.Armor):
                             dungeon_str += ":shield:"
                         elif isinstance(self.dungeon.position[i-1][j-1], player.Weapon):
-                            dungeon_str += ":sword:" # TODO figure out why this doesn't break
+                            dungeon_str += ":crossed_swords:"
+                        elif isinstance(self.dungeon.position[i-1][j-1], player.Enemy):
+                            dungeon_str += ":zombie:"
                         else:
                             print("unknown item", self.dungeon.position[i-1][j-1])
                             dungeon_str += ":question:"
@@ -345,22 +368,38 @@ class Dungeon(discord.ui.LayoutView):
 
     def update_display(self):
         delta = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+        if not (-1 < self.dungeon.player_pos[0] + delta[self.facing][0] < self.dungeon.SIZE and -1 < self.dungeon.player_pos[1] + delta[self.facing][1] < self.dungeon.SIZE):
+            self.status.content = (
+                f"{self.get_healthbar()}\n"
+            )
+        else:
+            sq_faced = self.dungeon.position[self.dungeon.player_pos[0] + delta[self.facing][0]][self.dungeon.player_pos[1] + delta[self.facing][1]]
+            print(sq_faced)
+            if isinstance(sq_faced, player.Enemy):
+                self.status.content = (
+                    f"{self.get_healthbar()}\n"
+                    f"{self.get_prediction(sq_faced)}"
+                )
+            else:
+                self.status.content = (
+                    f"{self.get_healthbar()}\n"
+                )
         
         self.board.content = self.get_board()
-        self.status.content = (
-            f"{self.get_healthbar()}\n"
-            f"{self.get_prediction()}"
-        )
-        
 
     def get_move_callback(self, direction: int):
         async def __callback(interaction: discord.Interaction):
-            new, notice = self.dungeon.move(direction)
-            
-            self.dungeon = new
-            self.update_display()
-            await interaction.response.edit_message(view=self)
-            return notice
+            if not self.finished:
+                new, notice = self.dungeon.move(direction)
+                
+                self.dungeon = new
+                self.facing = direction
+                self.update_display()
+                await interaction.response.edit_message(view=self)
+                if notice == "You finished the dungeon!":
+                    self.finished = True
+                    save(interaction.user.id, self.pl)
+                return notice
     
         return __callback
 

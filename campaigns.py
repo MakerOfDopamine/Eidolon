@@ -23,7 +23,7 @@ def _format_campaign_reward_entry(re: dict[str, float | str | player.Item | play
         case "equipment":
             if isinstance(re["item"], Weapon):
                 # FIXME make the display not empty (procedural name, "LV. <x>"?)
-                return f"> :sword: Weapon"
+                return f"> :crossed_swords: Weapon"
             else:
                 return f"> :shield: Armor"
 

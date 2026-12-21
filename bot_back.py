@@ -153,12 +153,14 @@ async def start_dungeon(interaction: discord.Interaction):
     p = await database.profile(interaction)
     
     if p is not None:
-        if p[0] in dungeons_in_progress:
-            await continue_dungeon(interaction, nocheck=True)
-        else:
-            dungeon = player.Dungeon(p[2])
-            dungeons_in_progress[p[0]] = dungeon
-            await interaction.response.send_message(view=embeds.Dungeon(dungeon=dungeon, pl=p[2]))
+        # TODO implement dungeon continue
+        #if p[0] in dungeons_in_progress:
+        #    await continue_dungeon(interaction, nocheck=True)
+        #else:
+        dungeon = player.Dungeon(p[2])
+        dungeon.generate_position()
+        dungeons_in_progress[p[0]] = dungeon
+        await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
 
 async def continue_dungeon(interaction: discord.Interaction, nocheck = False):
     global dungeons_in_progress
@@ -169,7 +171,7 @@ async def continue_dungeon(interaction: discord.Interaction, nocheck = False):
             return
     
     dungeon = dungeons_in_progress[p[0]]
-    await interaction.response.send_message(view=embeds.Dungeon(dungeon=dungeon, pl=p[2]))
+    await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
 
 async def debug(interaction: discord.Interaction):
     value = await database.profile(interaction)

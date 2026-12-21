@@ -278,11 +278,12 @@ class Player:
 class Enemy:
     def __init__(self, level: int = 1) -> None:
         # TODO balance these numbers
-        self.attack = 1 + level
-        self.armor = math.floor(math.sqrt(max(0, level - 3)))
-        self.hp = 5 + (1 + 0.1 * level) * _random(5, 7)
+        glass_factor = 2 ** _random(-1.0, 1.0)
+        self.attack = round((1 + level) * glass_factor)
+        self.armor = round(math.sqrt(max(0, level - 3)) / math.sqrt(glass_factor))
+        self.hp = round(5 + (1 + 0.1 * level ** 1.5) * _random(5, 7) / math.sqrt(glass_factor))
     
-    def fight(self, pl: Player) -> Player | None:
+    def fight(self, pl: Player) -> int | None:
         # TODO don't fully simulate this shit you dumbass
         hp_a = pl.hp
         hp_b = self.hp
@@ -297,8 +298,7 @@ class Enemy:
             hp_a -= self.attack - def_pl
             hp_b -= str_pl - self.armor
         
-        pl.hp = hp_a
-        return pl
+        return hp_a
         
 class Dungeon:
     def __init__(self, pl: Player) -> None:
@@ -306,7 +306,7 @@ class Dungeon:
         # also me when i have to Any
         self.position: list[list[Any]] = [[None for _ in range(5)] for _ in range(5)]
         self.player = pl
-        self.player_pos = (0, 4)
+        self.player_pos = (4, 0)
         self.SIZE = 5
         self.floor = 1
         self.notice = ""
@@ -321,11 +321,11 @@ class Dungeon:
                 tile = random.random()
                 if tile < 0.05:
                     match random.randint(1, 3):
-                        case 0:
-                            self.position[i][j] = ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])].amount(random.randint(1, math.floor(math.sqrt(self.player.level))))
                         case 1:
-                            self.position[i][j] = Armor(max(self.player.level + random.randint(-2, 2), 1), random.randint(1, 4))
+                            self.position[i][j] = ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])].amount(random.randint(1, math.floor(math.sqrt(self.player.level))))
                         case 2:
+                            self.position[i][j] = Armor(max(self.player.level + random.randint(-2, 2), 1), random.randint(1, 4))
+                        case 3:
                             self.position[i][j] = Weapon(max(self.player.level + random.randint(-2, 2), 1))
                 elif tile < 0.25:
                     self.position[i][j] = "#"
@@ -334,6 +334,7 @@ class Dungeon:
                 else:
                     self.position[i][j] = "."
 
+        self.position[self.SIZE - 1][0] = "." # the player shouldn't spawn on a blokc or an enemy
         self.position[0][self.SIZE - 1] = "*"
         
         # Pathfind the thing to make sure the dungeon isn't fucking impossible
@@ -344,13 +345,13 @@ class Dungeon:
             for i in range(self.SIZE):
                 for j in range(self.SIZE):
                     if inside(i-1, j):
-                        self.path[i][j] |= self.path[i-1][j] and self.position[i-1][j] != "."
+                        self.path[i][j] |= self.path[i-1][j] and self.position[i-1][j] != "#"
                     if inside(i+1, j):
-                        self.path[i][j] |= self.path[i+1][j] and self.position[i+1][j] != "."
+                        self.path[i][j] |= self.path[i+1][j] and self.position[i+1][j] != "#"
                     if inside(i, j-1):
-                        self.path[i][j] |= self.path[i][j-1] and self.position[i][j-1] != "."
+                        self.path[i][j] |= self.path[i][j-1] and self.position[i][j-1] != "#"
                     if inside(i, j+1):
-                        self.path[i][j] |= self.path[i][j+1] and self.position[i][j+1] != "."
+                        self.path[i][j] |= self.path[i][j+1] and self.position[i][j+1] != "#"
         
         if not self.path[0][self.SIZE - 1]:
             self.generate_position()
@@ -365,7 +366,7 @@ class Dungeon:
             new_y = self.player_pos[1] + delta[d][1]
             sq_to_move = self.position[new_x][new_y]
             if isinstance(sq_to_move, str):
-                if sq_to_move == ".":
+                if sq_to_move == "." or sq_to_move == "*":
                     self.player_pos = (new_x, new_y)
                 elif sq_to_move == "#":
                     self.notice = "You can't walk into a wall!"
@@ -376,7 +377,6 @@ class Dungeon:
                             i.more(sq_to_move.count)
                             self.position[new_x][new_y] = "."
                             return self, self.notice
-                    
                     if len(self.player.items) < 32:
                         self.player.items.append(sq_to_move)
                         self.position[new_x][new_y] = "."
@@ -389,6 +389,17 @@ class Dungeon:
                         self.position[new_x][new_y] = "."
                     else:
                         self.notice = f"The {"weapon" if isinstance(sq_to_move, Weapon) else "armor"} you just picked up was voided because your inventory was full!"
+                        self.position[new_x][new_y] = "."
+            elif isinstance(sq_to_move, Enemy):
+                end_hp = sq_to_move.fight(self.player)
+                
+                if end_hp is None: return self, "Invalid fight"
+                else:
+                    if end_hp < 0:
+                        self.notice = "You died!"
+                        return self, self.notice
+                    else:
+                        self.player.hp = end_hp
                         self.position[new_x][new_y] = "."
         else:
             self.notice = "You can't walk outside the map!"
