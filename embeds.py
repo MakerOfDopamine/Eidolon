@@ -1,3 +1,4 @@
+import math
 import discord
 import player
 from items import ITEMS_GLOBAL, DESCRIPTIONS, ITEM_FLAGS, ITEM_USE
@@ -254,6 +255,114 @@ class ItemInspect(discord.ui.LayoutView):
 class Dungeon(discord.ui.LayoutView):
     def __init__(self, dungeon: player.Dungeon, pl: player.Player) -> None:
         super().__init__(timeout=120)
+        
+        self.pl = pl
+        self.dungeon = dungeon
+        self.facing = 0
+        
+        self.name = discord.ui.TextDisplay(
+            f"@{pl.name}'s level {pl.level} dungeon\n"
+        )
+        
+        self.status = discord.ui.TextDisplay(
+            f"{self.get_healthbar()}\n"
+        )
+        
+        self.board = discord.ui.TextDisplay(
+            self.get_board()
+        )
+        
+        self.container = discord.ui.Container(
+            self.name,
+            self.status,
+            discord.ui.Separator(),
+            self.board,
+        )
+        
+        self.add_item(
+            self.container
+        )
+    
+    def get_healthbar(self):
+        PROGRESS = " ▏▎▍▌▋▊▉"
+        max_hp = self.pl.max_hp()
+        length = 10 + math.floor(math.log10(max(max_hp, 1) / 100))
+        
+        proportion = self.pl.hp / max_hp * length
+        wh, fr = int(proportion), proportion % 1
+        
+        healthbar_str = "█" * wh + PROGRESS[math.floor(fr * 8)]
+        return f"HP: {self.pl.hp} / {max_hp} |" + healthbar_str + "|"
+
+    def get_prediction(self, en: player.Enemy):
+        prediction = en.fight(self.pl)
+        base_str = (
+            f"Player: :heart: {self.pl.hp} :sword: {self.pl.attack()} :shield: {self.pl.armor()}\n"
+            f"Enemy: :heart: {en.hp} :sword: {en.attack} :shield: {en.armor}\n"
+        )
+        
+        if prediction is None:
+            return base_str + "You cannot fight this enemy yet!"
+        else:
+            final_hp = prediction.hp
+            
+            if final_hp <= 0:
+                damage_str = "This fight would kill you."
+            else:
+                damage_str = f"This fight would take {self.pl.hp - final_hp} damage."
+            
+            return base_str + damage_str
+    
+    def get_board(self):
+        SIZE = self.dungeon.SIZE
+        dungeon_str = ""
+        
+        for i in range(SIZE + 2):
+            if i != 0 and i != SIZE + 1:
+                for j in range(SIZE + 2):
+                    if j != 0 and j != SIZE + 1:
+                        if self.dungeon.player_pos[0] == i-1 and self.dungeon.player_pos[1] == j-1:
+                            dungeon_str += ":rabbit:"
+                        elif self.dungeon.position[i-1][j-1] == ".":
+                            dungeon_str += ":black_large_square:"
+                        elif self.dungeon.position[i-1][j-1] == "#":
+                            dungeon_str += ":stop_button:"
+                        elif isinstance(self.dungeon.position[i-1][j-1], player.Item):
+                            dungeon_str += ":package:"
+                        elif isinstance(self.dungeon.position[i-1][j-1], player.Armor):
+                            dungeon_str += ":shield:"
+                        elif isinstance(self.dungeon.position[i-1][j-1], player.Weapon):
+                            dungeon_str += ":sword:" # TODO figure out why this doesn't break
+                        else:
+                            print("unknown item", self.dungeon.position[i-1][j-1])
+                            dungeon_str += ":question:"
+                    else: dungeon_str += ":brown_square:"
+            else:
+                dungeon_str += ":brown_square:" * (SIZE + 2) 
+            dungeon_str += "\n"
+        
+        return dungeon_str
+
+    def update_display(self):
+        delta = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+        
+        self.board.content = self.get_board()
+        self.status.content = (
+            f"{self.get_healthbar()}\n"
+            f"{self.get_prediction()}"
+        )
+        
+
+    def get_move_callback(self, direction: int):
+        async def __callback(interaction: discord.Interaction):
+            new, notice = self.dungeon.move(direction)
+            
+            self.dungeon = new
+            self.update_display()
+            await interaction.response.edit_message(view=self)
+            return notice
+    
+        return __callback
 
 def reload():
     importlib.reload(player)

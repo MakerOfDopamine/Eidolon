@@ -282,11 +282,12 @@ class Player:
 class Enemy:
     def __init__(self, level: int = 1) -> None:
         # TODO balance these numbers
-        self.strength = 1 + level
+        self.attack = 1 + level
         self.armor = math.floor(math.sqrt(level - 3))
         self.hp = 5 + (1 + 0.1 * level) * _random(5, 7)
     
     def fight(self, pl: Player) -> Player | None:
+        # TODO don't fully simulate this shit you dumbass
         hp_a = pl.hp
         hp_b = self.hp
         
@@ -297,7 +298,7 @@ class Enemy:
             return None
         
         while hp_a > 0 and hp_b > 0:
-            hp_a -= self.strength - def_pl
+            hp_a -= self.attack - def_pl
             hp_b -= str_pl - self.armor
         
         pl.hp = hp_a
@@ -309,10 +310,17 @@ class Dungeon:
         # also me when i have to Any
         self.position: list[list[Any]] = [[None for _ in range(5)] for _ in range(5)]
         self.player = pl
+        self.player_pos = (0, 4)
+        self.SIZE = 5
+        self.notice = ""
     
     def generate_position(self) -> None:
-        for i in range(5):
-            for j in range(5):
+        def inside(x, y):
+            return -1 < x < self.SIZE and -1 < y < self.SIZE
+        
+        self.position = [[None for _ in range(self.SIZE)] for _ in range(self.SIZE)]
+        for i in range(self.SIZE):
+            for j in range(self.SIZE):
                 tile = random.random()
                 if tile < 0.05:
                     match random.randint(1, 3):
@@ -328,5 +336,64 @@ class Dungeon:
                     self.position[i][j] = Enemy(self.player.level)
                 else:
                     self.position[i][j] = "."
+              
+        # idk why I wrote this      
+        #self.position[self.SIZE - 1][0] = "X"
+        #self.position[0][self.SIZE - 1] = "*"
         
+        # Pathfind the thing to make sure the dungeon isn't fucking impossible
+        self.path = [[False for _ in range(5)] for _ in range(5)]
+        self.path[self.SIZE - 1][0] = True
         
+        for _ in range(self.SIZE * self.SIZE): # This could probably be 5+5 and have it still work
+            for i in range(self.SIZE):
+                for j in range(self.SIZE):
+                    if inside(i-1, j):
+                        self.path[i][j] |= self.path[i-1][j] and self.position[i-1][j] != "."
+                    if inside(i+1, j):
+                        self.path[i][j] |= self.path[i+1][j] and self.position[i+1][j] != "."
+                    if inside(i, j-1):
+                        self.path[i][j] |= self.path[i][j-1] and self.position[i][j-1] != "."
+                    if inside(i, j+1):
+                        self.path[i][j] |= self.path[i][j+1] and self.position[i][j+1] != "."
+        
+        if not self.path[0][self.SIZE - 1]:
+            self.generate_position()
+    
+    def move(self, d: int = 0) -> tuple[Dungeon, str]:
+        def inside(x, y):
+            return -1 < x < self.SIZE and -1 < y < self.SIZE
+        
+        delta = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+        if inside(self.player_pos[0] + delta[d][0], self.player_pos[1] + delta[d][1]):
+            new_x = self.player_pos[0] + delta[d][0]
+            new_y = self.player_pos[1] + delta[d][1]
+            sq_to_move = self.position[new_x][new_y]
+            if isinstance(sq_to_move, str):
+                if sq_to_move == ".":
+                    self.player_pos = (new_x, new_y)
+                elif sq_to_move == "#":
+                    self.notice = "You can't walk into a wall!"
+            elif isinstance(sq_to_move, (Item, Weapon, Armor)):
+                if isinstance(sq_to_move, Item):
+                    for i in self.player.items:
+                        if isinstance(i, Item) and i.name == sq_to_move.name:
+                            i.more(sq_to_move.count)
+                            self.position[new_x][new_y] = "."
+                            return self, self.notice
+                    
+                    if len(self.player.items) < 32:
+                        self.player.items.append(sq_to_move)
+                        self.position[new_x][new_y] = "."
+                    else:
+                        self.notice = f"The {sq_to_move.name} you just picked up was voided because your inventory was full!"
+                        self.position[new_x][new_y] = "."
+                else:
+                    if len(self.player.items) < 32:
+                        self.player.items.append(sq_to_move)
+                        self.position[new_x][new_y] = "."
+                    else:
+                        self.notice = f"The {"weapon" if isinstance(sq_to_move, Weapon) else "armor"} you just picked up was voided because your inventory was full!"
+                        self.position[new_x][new_y] = "."
+        
+        return self, self.notice
