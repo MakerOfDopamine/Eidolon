@@ -173,6 +173,12 @@ async def continue_dungeon(interaction: discord.Interaction, nocheck = False):
     dungeon = dungeons_in_progress[p[0]]
     await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
 
+async def wardrobe(interaction: discord.Interaction):
+    p = await database.profile(interaction)
+    
+    if p is not None:
+        await interaction.response.send_message(view=embeds.Wardrobe(p[0], p[2]))
+
 async def debug(interaction: discord.Interaction):
     value = await database.profile(interaction)
     

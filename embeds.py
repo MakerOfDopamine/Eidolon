@@ -300,6 +300,8 @@ class Dungeon(discord.ui.LayoutView):
         self.add_item(
             self.container
         )
+        
+        self.update_display()
     
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.owner
@@ -312,7 +314,7 @@ class Dungeon(discord.ui.LayoutView):
         proportion = self.pl.hp / max_hp * length
         wh, fr = int(proportion), math.floor((proportion % 1) * 8)
         
-        healthbar_str = "█" * wh + (PROGRESS[fr] if fr else "")
+        healthbar_str = "█" * wh + (PROGRESS[fr] if fr else "") + " " * max(0, length - wh - (1 if fr else 0))
         return f"HP: {self.pl.hp} / {max_hp} |" + healthbar_str + "|"
 
     def get_prediction(self, en: player.Enemy):
@@ -385,6 +387,11 @@ class Dungeon(discord.ui.LayoutView):
                     f"{self.get_healthbar()}\n"
                 )
         
+        self.name.content = (
+            f"@{self.pl.name}'s level {self.pl.level} dungeon\n"
+            f"Floor {self.dungeon.floor} / 3" # TODO change this to be more floors
+        )
+        print("updated name content", self.name.content)
         self.board.content = self.get_board()
 
     def get_move_callback(self, direction: int):
@@ -402,6 +409,12 @@ class Dungeon(discord.ui.LayoutView):
                 return notice
     
         return __callback
+    
+class Wardrobe(discord.ui.LayoutView):
+    def __init__(self, uid: int, pl: player.Player) -> None:
+        super().__init__(timeout=120)
+
+        self.title = discord.ui.TextDisplay
 
 def reload():
     importlib.reload(player)

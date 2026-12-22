@@ -366,8 +366,16 @@ class Dungeon:
             new_y = self.player_pos[1] + delta[d][1]
             sq_to_move = self.position[new_x][new_y]
             if isinstance(sq_to_move, str):
-                if sq_to_move == "." or sq_to_move == "*":
+                if sq_to_move == ".":
                     self.player_pos = (new_x, new_y)
+                elif sq_to_move == "*":
+                    self.player_pos = (self.SIZE - 1, 0)
+                    if self.floor == 3:
+                        print("TODO exit gracefully")
+                        return self, "You finished the dungeon!"
+                    self.floor += 1
+                    self.generate_position()
+                    return self, "You went up a floor!"
                 elif sq_to_move == "#":
                     self.notice = "You can't walk into a wall!"
             elif isinstance(sq_to_move, (Item, Weapon, Armor)):
@@ -403,12 +411,5 @@ class Dungeon:
                         self.position[new_x][new_y] = "."
         else:
             self.notice = "You can't walk outside the map!"
-        
-        if self.player_pos == (4, 4):
-            if self.floor == 3:
-                print("TODO exit gracefully")
-                return self, "You finished the dungeon!"
-            else:
-                self.floor += 1
                 
         return self, self.notice
