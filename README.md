@@ -10,6 +10,7 @@ The server is at https COLON SLASH SLASH discord DOT gg SLASH hBEaM3569m.
 
 - You can create a profile with /start, view your current campaigns with /camp, and view your stats with /status.
 - You can add campaigns by using /add-campaign (DEBUG! in the future this will be removed.), start them by using /start-campaign, and collect ones which are finished by using /collect-campaign.
+- You can start a dungeon (somewhat problematic currently but will be fixed later) with /start-dungeon. Currently, I have not fixed the /continue-dungeon command, so every dungeon start starts a new dungeon. Moving to the flag moves up a floor, and at the last floor the dungeon completes itself. I have yet to add a proper endscreen.
 
 # Hosting it yourself
 
