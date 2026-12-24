@@ -115,6 +115,10 @@ async def collect_campaign(interaction: discord.Interaction, idx: discord.app_co
 async def start_dungeon(interaction: discord.Interaction):
     return await bot_back.start_dungeon(interaction)
 
+@cmd_tree.command(name="wardrobe", description="Views your current equipment.")
+async def wardrobe(interaction: discord.Interaction):
+    return await bot_back.wardrobe(interaction)
+
 @cmd_tree.command(name="reload", description="Reloads the bot.")
 async def reload(interaction: discord.Interaction):
     print(interaction.user.id)

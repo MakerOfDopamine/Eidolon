@@ -22,10 +22,12 @@ def _format_campaign_reward_entry(re: dict[str, float | str | player.Item | play
             return f"> :package: {re["item"].name} x {re["item"].count}"
         case "equipment":
             if isinstance(re["item"], Weapon):
-                # FIXME make the display not empty (procedural name, "LV. <x>"?)
-                return f"> :crossed_swords: Weapon"
+                return f"> :crossed_swords: {player.get_equip_format(re["item"])}"
+            elif isinstance(re["item"], Armor):
+                return f"> :shield: {player.get_equip_format(re["item"])}"
             else:
-                return f"> :shield: Armor"
+                print("wtf", "_format_campaign_reward_entry", re["item"])
+                return f"> :question: some sort of mystical object that the code doesn't know"
 
 def _format_campaign_short(c: player.Campaign, short: bool = False) -> str:
     if c.start_time is not None:

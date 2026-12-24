@@ -7,6 +7,13 @@ import json
 from util import _random, _chance
 from dataclasses import dataclass, field, asdict
 from items import *
+
+def get_equip_format(it: Weapon | Armor):
+    # TODO make this more creative
+    if isinstance(it, Weapon):
+        return f"Sword LV. {it.level}"
+    else:
+        return f"{["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][it.type]} LV. {it.level}"
     
 @dataclass
 class Armor:
@@ -163,7 +170,7 @@ class Campaign:
                         item_name = "Weapon"
                     else:
                         print(type(item_to_add), item_to_add.type)
-                        item_name = ["wtf", "Helmet", "Chestplate", "Leggings", "Greaves"][item_to_add.type]
+                        item_name = ["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][item_to_add.type]
                     amt_curr_items = len(player.items)
                     print(amt_curr_items)
                     if amt_curr_items >= 32: # TODO change this to be a differing value based on strength
@@ -250,7 +257,7 @@ class Player:
             return Item.from_dict(d)
         elif "type" in d:
             return Armor.from_dict(d)
-        elif "bonuses_stats" in d:
+        elif "bonuses_extra" in d:
             return Weapon.from_dict(d)
         else:
             print("Player from dict,", d)

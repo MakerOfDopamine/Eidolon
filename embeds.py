@@ -1,4 +1,5 @@
 import math
+from typing import Any
 import discord
 import player
 from items import ITEMS_GLOBAL, DESCRIPTIONS, ITEM_FLAGS, ITEM_USE
@@ -67,7 +68,7 @@ class Camp(discord.ui.LayoutView):
         ))
         
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return await super().interaction_check(interaction)
+        return interaction.user.id == self.owner
                 
     '''
     @discord.ui.button(label="Go", style=discord.ButtonStyle.green)
@@ -413,8 +414,120 @@ class Dungeon(discord.ui.LayoutView):
 class Wardrobe(discord.ui.LayoutView):
     def __init__(self, uid: int, pl: player.Player) -> None:
         super().__init__(timeout=120)
+        
+        self.uid: int = uid
+        self.pl: player.Player = pl
+        self.screen_offset: int = 0
 
-        self.title = discord.ui.TextDisplay
+        self.title = discord.ui.TextDisplay(
+            f"@{pl.name}'s wardrobe\n"
+            f"Current stats: :heart: {pl.max_hp()} :crossed_swords: {pl.attack()} :shield: {pl.armor()}"
+        )
+        
+        self.current_equipped = discord.ui.TextDisplay(
+            "Equipment: \n" + 
+            (f":crossed_swords: {player.get_equip_format(pl.weapon)}\n" if pl.weapon is not None else ":black_large_square: None\n") + 
+            (f":helmet_with_cross: {player.get_equip_format(pl.equipment[0])}\n" if pl.equipment[0] is not None else ":black_large_square: None\n") + 
+            (f":safety_vest: {player.get_equip_format(pl.equipment[1])}\n" if pl.equipment[1] is not None else ":black_large_square: None\n") + 
+            (f":jeans: {player.get_equip_format(pl.equipment[2])}\n" if pl.equipment[2] is not None else ":black_large_square: None\n") + 
+            (f":athletic_shoe: {player.get_equip_format(pl.equipment[3])}\n" if pl.equipment[3] is not None else ":black_large_square: None\n")
+        )
+        
+        self.inventory = discord.ui.TextDisplay(
+            "\n".join([
+                ((":crossed_swords:" if isinstance(i, player.Weapon) else [":question:", ":helmet_with_cross:", ":safety_vest:", ":jeans:", ":athletic_shoe:"][i.type]) + " " 
+                 + player.get_equip_format(i)) for i in pl.items if isinstance(i, (player.Armor, player.Weapon))
+            ]) or " "
+        )
+        
+        self.item_use_row = discord.ui.ActionRow()
+        self.item_switch_row = discord.ui.ActionRow()
+        
+        for i in range(5):
+            self.item_use.append(discord.ui.Button(label=f"Use item {i+1}"))
+            self.item_use_row.add_item(self.item_use[i])
+        
+        self.item_use = []
+        inventory_array = [idx for idx, i in enumerate(self.pl.items) if isinstance(i, (player.Armor or player.Weapon))]
+        shown = inventory_array[:5]
+        for idx, i in enumerate(shown):
+            self.item_use[idx].callback = self.get_item_use_callback(i, 0 if isinstance(self.pl.items[i], player.Weapon) else self.pl.items[i].type) # type: ignore
+        
+        self.item_prev_page = discord.ui.Button(label="Previous page")
+        self.item_prev_page.callback = self.get_item_switch_callback(False)
+        self.item_next_page = discord.ui.Button(label="Next page")
+        self.item_next_page.callback = self.get_item_switch_callback(True)
+                
+        self.item_switch_row.add_item(self.item_prev_page)
+        self.item_switch_row.add_item(self.item_next_page)                
+        
+        self.add_item(discord.ui.Container(
+            self.title,
+            discord.ui.Separator(),
+            self.current_equipped,
+            discord.ui.Separator(),
+            self.inventory,
+            self.item_use_row,
+            self.item_switch_row
+        ))
+    
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.uid
+        
+    def update_display(self):
+        self.title.content = (
+            f"@{self.pl.name}'s wardrobe\n"
+            f"Current stats: :heart: {self.pl.max_hp()} :crossed_swords: {self.pl.attack()} :shield: {self.pl.armor()}"
+        )
+        
+    def get_item_use_callback(self, idx: int, item_type: int):
+        async def __callback(interaction: discord.Interaction):
+            print("I am activating")
+            temp = self.pl.weapon if item_type == 0 else self.pl.equipment[item_type - 1]
+            slot_from = self.pl.items[idx]
+            
+            print(temp)
+            print(slot_from)
+            
+            if item_type == 0:
+                assert isinstance(slot_from, player.Weapon), "Slot from is not a weapon"
+                self.pl.weapon = slot_from
+            else:
+                assert isinstance(slot_from, player.Armor), "Slot from is not an armor"
+                self.pl.equipment[item_type - 1] = slot_from
+                
+            self.pl.items[idx] = temp
+            save(self.uid, self.pl)
+            self.update_display()
+            await interaction.response.edit_message(view=self)
+        
+        return __callback
+
+    def get_empty_callback(self):
+        async def __callback(interaction: discord.Interaction):
+            await interaction.response.send_message("That slot is empty!", ephemeral=True)
+        
+        return __callback
+
+    def get_item_switch_callback(self, fwd: bool):
+        async def __callback(interaction: discord.Interaction):
+            inventory_array = [idx for idx, i in enumerate(self.pl.items) if isinstance(i, (player.Armor or player.Weapon))]
+            if fwd and (self.screen_offset + 1) * 5 > len(inventory_array):
+                self.screen_offset += 1
+            else:
+                if self.screen_offset > 0:
+                    self.screen_offset -= 1
+            
+            shown = inventory_array[(self.screen_offset * 5) : (self.screen_offset * 5 + 5)]
+            for idx, i in enumerate(shown):
+                self.item_use[idx].callback = self.get_item_use_callback(i, 0 if isinstance(self.pl.items[i], player.Weapon) else self.pl.items[i].type) # type: ignore
+            
+            for i in range(5 - len(shown)):
+                self.item_use[4 - i].callback = self.get_empty_callback()
+            
+            await interaction.response.edit_message(view=self)
+        
+        return __callback
 
 def reload():
     importlib.reload(player)
