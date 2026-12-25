@@ -4,9 +4,9 @@ import time
 import importlib
 import player
 import database
+import campaigns
 from dataclasses import asdict
 from util import formatTime
-from campaigns import Campaign, random_campaign
 from items import ITEMS_GLOBAL
 import embeds
 
@@ -25,15 +25,6 @@ async def status(interaction: discord.Interaction):
     
     if value is not None:
         await interaction.response.send_message(embed=embeds.Status(value[2]))
-
-async def reroll(interaction: discord.Interaction):
-    global db
-    value = await database.profile(interaction)
-    
-    if value is not None:
-        # TODO fix this line
-        #save(interaction.user.id, cached_rows[interaction.user.id][2])
-        await interaction.response.send_message(embed=embeds.Status(value[2], title="Rerolled your stats!"))
 
 async def create_profile(interaction: discord.Interaction):
     global db
@@ -59,7 +50,7 @@ async def camp(interaction: discord.Interaction):
 async def add_campaign(interaction: discord.Interaction, camp_length: float):
     value = await database.profile(interaction)
     if value is not None:
-        value[2].add_campaign(random_campaign(value[2], length=camp_length))
+        value[2].add_campaign(campaigns.random_campaign(value[2], length=camp_length))
         database.save(value[0], value[2])
         print("[ADD CAMPAIGN] saved")
         await interaction.response.send_message("did it")
@@ -111,6 +102,18 @@ async def collect_campaign(interaction: discord.Interaction, idx: int):
                         p.campaigns.pop(idx - 1)
                         database.save(value[0], p)
 
+async def clear_campaign(interaction: discord.Interaction):
+    value = await database.profile(interaction)
+        
+    if value is not None:
+        p = value[2]
+        if len(p.campaigns) > 0:
+            p.campaigns = []
+            database.save(value[0], p)
+            await interaction.response.send_message("Cleared campaigns successfully!")
+        else:
+            await interaction.response.send_message("You have no pending campaigns!")
+
 async def item_inspect(interaction: discord.Interaction, slot_no: int):
     p = await database.profile(interaction)
     
@@ -122,6 +125,15 @@ async def item_inspect(interaction: discord.Interaction, slot_no: int):
             return await interaction.response.send_message(view=embeds.ItemInspect(pl=p[2], slot_id=slot_to_get))
         else:
             return await interaction.response.send_message("That slot is empty!", ephemeral=True)
+
+async def compare(interaction: discord.Interaction, item_slot_1: int, item_slot_2: int):
+    p = await database.profile(interaction)
+        
+    if p is not None:
+        l = len(p[2].items)
+        if item_slot_1 < l and item_slot_2 < l:
+            # TODO implement this shit bruh
+            await interaction.response.send_message("not implemented")
 
 async def add_item(interaction: discord.Interaction, item: str):
     p = await database.profile(interaction)
@@ -154,24 +166,34 @@ async def start_dungeon(interaction: discord.Interaction):
     
     if p is not None:
         # TODO implement dungeon continue
-        #if p[0] in dungeons_in_progress:
-        #    await continue_dungeon(interaction, nocheck=True)
-        #else:
-        dungeon = player.Dungeon(p[2])
-        dungeon.generate_position()
-        dungeons_in_progress[p[0]] = dungeon
-        await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
+        if p[0] in dungeons_in_progress:
+            await continue_dungeon(interaction)
+        else:
+            dungeon = player.Dungeon(p[2])
+            dungeon.generate_position()
+            dungeons_in_progress[p[0]] = dungeon
+            await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
 
-async def continue_dungeon(interaction: discord.Interaction, nocheck = False):
+async def continue_dungeon(interaction: discord.Interaction):
     global dungeons_in_progress
-    if not nocheck:
-        p = await database.profile(interaction)
+    p = await database.profile(interaction)
         
-        if p is None:
-            return
-    
-    dungeon = dungeons_in_progress[p[0]]
-    await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
+    if p is not None:
+        if p[0] in dungeons_in_progress:
+            dungeon = dungeons_in_progress[p[0]]
+            await interaction.response.send_message(view=embeds.Dungeon(owner=interaction.user.id, dungeon=dungeon, pl=p[2]))
+        else:
+            await interaction.response.send_message("You don't have a current dungeon!")
+
+async def end_dungeon(interaction: discord.Interaction):
+    p = await database.profile(interaction)
+        
+    if p is not None:
+        if p[0] in dungeons_in_progress:
+            dungeons_in_progress.pop(p[0])
+            await interaction.response.send_message("Terminated your current dungeon!")
+        else:
+            await interaction.response.send_message("You don't have a current dungeon!")
 
 async def wardrobe(interaction: discord.Interaction):
     p = await database.profile(interaction)
@@ -183,6 +205,8 @@ async def debug(interaction: discord.Interaction):
     value = await database.profile(interaction)
     
     if value is not None:
+        value[2].items.append(player.Weapon(value[2].level, ""))
+        
         database.save(value[0], value[2])
         print("[DEBUG] Saved")
         return await camp(interaction)
@@ -192,8 +216,10 @@ def reload():
     importlib.reload(player)
     importlib.reload(database)
     importlib.reload(embeds)
+    importlib.reload(campaigns)
     embeds.reload()
     database.reload()
+    campaigns.reload()
 
 db = sqlite3.connect("eidolon.db")
 dungeons_in_progress = {}

@@ -41,23 +41,36 @@ DESCRIPTIONS = {
     "Empty": "This item is broken!", # TODO add error message
     "Beer Bottle": "An old beer bottle that someone drank. Eugh...",
     "Pebble": "A shiny pebble that you've picked up.",
-    "Chest of Gold": "A whole chest of golden coins! You're rich!"
+    "Chest of Gold": "A whole chest of golden coins! You're rich!",
+    "Plastic Bottle": "An empty plastic bottle. Probably worth like 10c.",
+    "Piece of Metal": "Nobody knows what metal this is.",
+    "Banana": "A... banana? Who knows if it's still safe to eat. \n\n Consume this to gain +10 EXP."
 }
 
 ITEM_FLAGS = {
     "Empty": ["empty"],
     "Beer Bottle": [],
     "Pebble": [],
-    "Chest of Gold": ["use"]    
+    "Chest of Gold": ["use"],
+    "Plastic Bottle": [],
+    "Piece of Metal": [],
+    "Banana": ["use"]
 }
 
 def _chest_of_gold(player):
     player.gold += 50
     return player
 
+def _banana(player):
+    player.exp += 10
+    return player
+
 ITEM_USE = {
     "Empty": None,
     "Beer Bottle": None,
     "Pebble": None,
-    "Chest of Gold": _chest_of_gold
+    "Chest of Gold": _chest_of_gold,
+    "Plastic Bottle": None,
+    "Piece of Metal": None,
+    "Banana": _banana
 }

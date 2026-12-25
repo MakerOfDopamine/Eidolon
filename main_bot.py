@@ -52,10 +52,6 @@ async def collect(interaction: discord.Interaction):
 async def status(interaction: discord.Interaction):
     return await bot_back.status(interaction)
 
-@cmd_tree.command(name="reroll", description="Reroll your stats. (testing for now)")        
-async def reroll(interaction: discord.Interaction):
-   return await bot_back.reroll(interaction)
-
 @cmd_tree.command(name="start", description="Create a profile.")
 async def create_profile(interaction: discord.Interaction):
     return await bot_back.create_profile(interaction)
@@ -76,6 +72,10 @@ async def add_campaign(interaction: discord.Interaction, camp_length: discord.ap
 @cmd_tree.command(name="start_campaign", description="Start a campaign.")
 async def start_campaign(interaction: discord.Interaction, idx: discord.app_commands.Range[int, 1, 3]):
     return await bot_back.start_campaign(interaction, idx)
+
+@cmd_tree.command(name="clear_campaign", description="Clear your pending campaigns.")
+async def clear_campaign(interaction: discord.Interaction):
+    return await bot_back.clear_campaign(interaction)
 
 @cmd_tree.command(name="inventory", description="View your inventory.")
 async def inventory(interaction: discord.Interaction):

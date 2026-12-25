@@ -55,7 +55,6 @@ class Camp(discord.ui.LayoutView):
         
         self.owner = owner
         
-        print("debug print", player) 
         self.add_item(discord.ui.Container(
             discord.ui.TextDisplay(
                 "## Your Camp\n"
@@ -91,11 +90,9 @@ class InventoryRow(discord.ui.LayoutView):
         for i in pl.items[idx_start:idx_start+8]:
             if isinstance(i, player.Item):
                 text_string.append(f":package: {i.count}x {i.name}")
-            elif isinstance(i, player.Weapon):
+            elif isinstance(i, (player.Weapon, player.Armor)):
                 # TODO make these names better
-                text_string.append(f":crossed_swords: LV. {i.level} Sword")
-            elif isinstance(i, player.Armor):
-                text_string.append(f":shield: LV. {i.level} Shield")
+                text_string.append(player.get_equip_format(i))
             elif i is None:
                 text_string.append(":black_large_square: Empty")
             else:

@@ -31,7 +31,7 @@ def get_equip_format(it: Weapon | Armor):
     if isinstance(it, Weapon):
         return f"{random.choice(prefixes)}{random.choice(flavors)}{random.choice(flavors)}{random.choice(weapon_types)}LV. {it.level}"
     else:
-        return f"{["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][it.type]} LV. {it.level}"
+        return f"{random.choice(prefixes)}{random.choice(flavors)}{random.choice(flavors)}{["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][it.type]} LV. {it.level}"
     
 @dataclass
 class Armor:
@@ -68,12 +68,15 @@ class Armor:
 @dataclass
 class Weapon:
     level: int
+    name: str
     bonuses_base: dict[str, int] = field(default_factory=dict)
     bonuses_extra: list[tuple[str, int | float]] = field(default_factory=list)
     new: bool = True
     
     def __post_init__(self) -> None:
         # STR, DEX, CON, INT, WIS, CHA
+        if self.name == "":
+            self.name = get_equip_format(self)
         if self.new:
             self.bonuses_base = {
                 "attack": 0,
@@ -90,6 +93,7 @@ class Weapon:
     def from_dict(cls, d):
         return cls(
             level=int(d["level"]),
+            name=d["name"] if "name" in d else "Unnamed Sword",
             bonuses_base=d["bonuses_base"],
             bonuses_extra=d["bonuses_extra"],
             new=False
@@ -187,10 +191,8 @@ class Campaign:
                     if isinstance(item_to_add, Weapon):
                         item_name = "Weapon"
                     else:
-                        print(type(item_to_add), item_to_add.type)
                         item_name = ["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][item_to_add.type]
                     amt_curr_items = len(player.items)
-                    print(amt_curr_items)
                     if amt_curr_items >= 32: # TODO change this to be a differing value based on strength
                         voided.append(f"Your {item_name} has been voided!")
                     else:
@@ -275,7 +277,7 @@ class Player:
     
     @classmethod
     def fix(cls, d):
-        if "name" in d:
+        if "count" in d:
             return Item.from_dict(d)
         elif "type" in d:
             return Armor.from_dict(d)
@@ -356,7 +358,7 @@ class Dungeon:
                         case 2:
                             self.position[i][j] = Armor(max(self.player.level + random.randint(-2, 2), 1), random.randint(1, 4))
                         case 3:
-                            self.position[i][j] = Weapon(max(self.player.level + random.randint(-2, 2), 1))
+                            self.position[i][j] = Weapon(max(self.player.level + random.randint(-2, 2), 1), "")
                 elif tile < 0.25:
                     self.position[i][j] = "#"
                 elif tile < 0.4:
