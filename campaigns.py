@@ -83,7 +83,7 @@ def _get_reward_slots(player: player.Player) -> int:
 
 def _random_item(player: player.Player) -> player.Item:
     # TODO make the item generation better
-    return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL if i is not "Empty"])].amount(1)
+    return ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL if i != "Empty"])].amount(1)
 
 def _random_equipment(player: player.Player) -> player.Armor | player.Weapon:
     equip_type_no = random.randint(1, 5)

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, asdict
 from items import *
 
 def get_equip_format(it: Weapon | Armor):
-    # TODO make this more creative
+    # TODO make the modifiers not meaningless
     prefixes = [
         "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", 
         "Blazing ", "Frosted ", "Demonic ", "Angelic ", "Superior ", "Forceful ", "Keen ", "Fortunate "
@@ -102,7 +102,6 @@ class Weapon:
 def _fix_rewards_dict(d: list[dict]) -> list[dict[str, float | str | Item | Armor | Weapon]]:
     fixed_list: list[dict[str, float | str | Item | Armor | Weapon]] = []
     for i in d:
-        # TODO make the check not rely on try-except
         try:
             reward_type = i["type"]
             match reward_type:
@@ -111,13 +110,10 @@ def _fix_rewards_dict(d: list[dict]) -> list[dict[str, float | str | Item | Armo
                 case "item":
                     reward_value = Item.from_dict(i["item"])
                 case "equipment":
-                    try:
+                    if "type" in i["item"]:
                         reward_value = Armor.from_dict(i["item"])
-                    except:
-                        try:
-                            reward_value = Weapon.from_dict(i["item"])
-                        except:
-                            raise Exception("Equipment from_dict failed")
+                    else:
+                        reward_value = Weapon.from_dict(i["item"])
             
             if reward_type == "gold":
                 fixed_list.append({
@@ -180,12 +176,12 @@ class Campaign:
                     assert isinstance(i["item"], Item), "item given is not an Item"
                     item_to_add = i["item"]
                     amt_curr_items = len(player.items)
-                    if amt_curr_items >= 32: # TODO change this to be a differing value based on strength
+                    if amt_curr_items >= 32:
                         voided.append(f"Your {item_to_add.name} has been voided!")
                     else:
                         player.items.append(item_to_add)
                 case "equipment":
-                    assert isinstance(i["item"], Weapon) or isinstance(i["item"], Armor), "item given is not an Item"
+                    assert isinstance(i["item"], (Weapon, Armor)), "item given is not an Item"
                     item_to_add = i['item']
                     # TODO somehow avoid type checking twice?
                     if isinstance(item_to_add, Weapon):
@@ -193,7 +189,7 @@ class Campaign:
                     else:
                         item_name = ["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][item_to_add.type]
                     amt_curr_items = len(player.items)
-                    if amt_curr_items >= 32: # TODO change this to be a differing value based on strength
+                    if amt_curr_items >= 32:
                         voided.append(f"Your {item_name} has been voided!")
                     else:
                         player.items.append(item_to_add)           
@@ -310,12 +306,12 @@ class Enemy:
     def __init__(self, level: int = 1) -> None:
         # TODO balance these numbers
         glass_factor = 2 ** _random(-1.0, 1.0)
-        self.attack = round((1 + level) * glass_factor)
+        self.attack = round((1 + level ** 1.5) * glass_factor)
         self.armor = round(math.sqrt(max(0, level - 3)) / math.sqrt(glass_factor))
         self.hp = round(5 + (1 + 0.1 * level ** 1.5) * _random(5, 7) / math.sqrt(glass_factor))
     
     def fight(self, pl: Player) -> int | None:
-        # TODO don't fully simulate this shit you dumbass
+        # TODO make it do something different when you die
         hp_a = pl.hp
         hp_b = self.hp
         
@@ -325,11 +321,12 @@ class Enemy:
         if pl.attack() < self.armor:
             return None
         
-        while hp_a > 0 and hp_b > 0:
-            hp_a -= self.attack - def_pl
-            hp_b -= str_pl - self.armor
+        turns_pl_win = math.ceil(hp_b / (str_pl - self.armor))
+        turns_self_win = math.ceil(hp_a / (self.attack - def_pl))
         
-        return hp_a
+        if turns_self_win < turns_pl_win:
+            print("Player death moment")
+        return hp_a - turns_pl_win * (self.attack - def_pl)
         
 class Dungeon:
     def __init__(self, pl: Player) -> None:
