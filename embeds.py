@@ -140,7 +140,6 @@ class Inventory(discord.ui.LayoutView):
         inventory_view_buttons = discord.ui.ActionRow()
         for i in range(0, 32, 8):
             if len(self.inventory) > i:
-                print(i, "sdkjghksjfghksjhgkf")
                 inventory_row_button = discord.ui.Button(label=f"View row {i//8+1}")
                 inventory_row_button.callback = self.view_row(i//8)
                 inventory_view_buttons.add_item(inventory_row_button)
@@ -262,6 +261,8 @@ class Dungeon(discord.ui.LayoutView):
         self.dungeon = dungeon
         self.finished = False
         self.facing = 0
+        self.latest_notice = ""
+        self.loot = []
         
         self.name = discord.ui.TextDisplay(
             f"@{pl.name}'s level {pl.level} dungeon\n"
@@ -301,8 +302,6 @@ class Dungeon(discord.ui.LayoutView):
         self.add_item(
             self.container
         )
-        
-        self.update_display()
     
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.owner
@@ -369,44 +368,59 @@ class Dungeon(discord.ui.LayoutView):
         
         return dungeon_str
 
-    def update_display(self):
+    def update_display(self, pickup: Any):
         delta = [(-1, 0), (0, 1), (1, 0), (0, -1)]
-        if not (-1 < self.dungeon.player_pos[0] + delta[self.facing][0] < self.dungeon.SIZE and -1 < self.dungeon.player_pos[1] + delta[self.facing][1] < self.dungeon.SIZE):
-            self.status.content = (
-                f"{self.get_healthbar()}\n"
-            )
-        else:
+        base = (
+            f"{self.get_healthbar()}\n"
+        )
+        if -1 < self.dungeon.player_pos[0] + delta[self.facing][0] < self.dungeon.SIZE and -1 < self.dungeon.player_pos[1] + delta[self.facing][1] < self.dungeon.SIZE:
             sq_faced = self.dungeon.position[self.dungeon.player_pos[0] + delta[self.facing][0]][self.dungeon.player_pos[1] + delta[self.facing][1]]
             print(sq_faced)
             if isinstance(sq_faced, player.Enemy):
-                self.status.content = (
-                    f"{self.get_healthbar()}\n"
-                    f"{self.get_prediction(sq_faced)}"
-                )
-            else:
-                self.status.content = (
-                    f"{self.get_healthbar()}\n"
-                )
+                base += f"{self.get_prediction(sq_faced)}\n"
+        
+        if pickup is not None:
+            base += f":package: {pickup.count}x {pickup.name}\n" if isinstance(pickup, (player.Item)) else (player.get_equip_format(pickup) + "\n")
         
         self.name.content = (
             f"@{self.pl.name}'s level {self.pl.level} dungeon\n"
-            f"Floor {self.dungeon.floor} / 3" # TODO change this to be more floors
+            f"Floor {self.dungeon.floor} / 3\n" # TODO change this to be more floors
+            f"{self.latest_notice}"
         )
+        
+        self.status.content = base
         print("updated name content", self.name.content)
         self.board.content = self.get_board()
+    
+    def finish_dungeon(self):
+        print("I am finishing")
+        self.status.content = (
+            f"You finished the dungeon!\n"
+            f"You got: \n"
+            "\n".join([
+                f":package: {it.count}x {it.name}" if isinstance(it, (player.Item)) else player.get_equip_format(it) for it in self.loot
+            ])
+        )
+        
+        self.remove_item(self.board)
+        self.remove_item(self.movement_buttons)
 
     def get_move_callback(self, direction: int):
         async def __callback(interaction: discord.Interaction):
             if not self.finished:
-                new, notice = self.dungeon.move(direction)
+                new, notice, pickup = self.dungeon.move(direction)
                 
                 self.dungeon = new
                 self.facing = direction
-                self.update_display()
+                self.latest_notice = notice
+                if isinstance(pickup, (player.Item, player.Armor, player.Weapon)):
+                    self.loot.append(pickup)
+                self.update_display(pickup)
                 await interaction.response.edit_message(view=self)
                 if notice == "You finished the dungeon!":
                     self.finished = True
                     save(interaction.user.id, self.pl)
+                    self.finish_dungeon()
                 return notice
     
         return __callback
@@ -418,6 +432,10 @@ class Wardrobe(discord.ui.LayoutView):
         self.uid: int = uid
         self.pl: player.Player = pl
         self.screen_offset: int = 0
+        
+        print(pl.equipment)
+        print(pl.weapon)
+        print(pl.items)
 
         self.title = discord.ui.TextDisplay(
             f"@{pl.name}'s wardrobe\n"
@@ -437,22 +455,23 @@ class Wardrobe(discord.ui.LayoutView):
             "\n".join([
                 ((":crossed_swords:" if isinstance(i, player.Weapon) else [":question:", ":helmet_with_cross:", ":safety_vest:", ":jeans:", ":athletic_shoe:"][i.type]) + " " 
                  + player.get_equip_format(i)) for i in pl.items if isinstance(i, (player.Armor, player.Weapon))
-            ]) or " "
+            ]) or ":black_large_square: Nothing so far!"
         )
         
         self.item_use_row = discord.ui.ActionRow()
         self.item_switch_row = discord.ui.ActionRow()
-        
-        for i in range(5):
-            self.item_use.append(discord.ui.Button(label=f"Use item {i+1}"))
-            self.item_use_row.add_item(self.item_use[i])
-        
         self.item_use = []
-        inventory_array = [idx for idx, i in enumerate(self.pl.items) if isinstance(i, (player.Armor or player.Weapon))]
+        
+        inventory_array = [idx for idx, i in enumerate(self.pl.items) if isinstance(i, (player.Armor, player.Weapon))]
         shown = inventory_array[:5]
         for idx, i in enumerate(shown):
-            self.item_use[idx].callback = self.get_item_use_callback(i, 0 if isinstance(self.pl.items[i], player.Weapon) else self.pl.items[i].type) # type: ignore
+            btn = discord.ui.Button(label=f"Use item {idx+1}")
+            btn.callback = self.get_item_use_callback(i, 0 if isinstance(self.pl.items[i], player.Weapon) else self.pl.items[i].type) # type: ignore
+            self.item_use_row.add_item(btn)
         
+        if len(shown) == 0:
+            self.item_use_row.add_item(discord.ui.Button(label="You have no items!"))
+                
         self.item_prev_page = discord.ui.Button(label="Previous page")
         self.item_prev_page.callback = self.get_item_switch_callback(False)
         self.item_next_page = discord.ui.Button(label="Next page")
@@ -480,9 +499,25 @@ class Wardrobe(discord.ui.LayoutView):
             f"Current stats: :heart: {self.pl.max_hp()} :crossed_swords: {self.pl.attack()} :shield: {self.pl.armor()}"
         )
         
+        self.current_equipped.content = (
+            "Equipment: \n" + 
+            (f":crossed_swords: {player.get_equip_format(self.pl.weapon)}\n" if self.pl.weapon is not None else ":black_large_square: None\n") + 
+            (f":helmet_with_cross: {player.get_equip_format(self.pl.equipment[0])}\n" if self.pl.equipment[0] is not None else ":black_large_square: None\n") + 
+            (f":safety_vest: {player.get_equip_format(self.pl.equipment[1])}\n" if self.pl.equipment[1] is not None else ":black_large_square: None\n") + 
+            (f":jeans: {player.get_equip_format(self.pl.equipment[2])}\n" if self.pl.equipment[2] is not None else ":black_large_square: None\n") + 
+            (f":athletic_shoe: {player.get_equip_format(self.pl.equipment[3])}\n" if self.pl.equipment[3] is not None else ":black_large_square: None\n")
+        )
+        
+        self.inventory.content = (
+            "\n".join([
+                ((":crossed_swords:" if isinstance(i, player.Weapon) else [":question:", ":helmet_with_cross:", ":safety_vest:", ":jeans:", ":athletic_shoe:"][i.type]) + " " 
+                    + player.get_equip_format(i)) for i in self.pl.items if isinstance(i, (player.Armor, player.Weapon))
+            ]) or ":black_large_square: Nothing so far!"
+        )
+        
     def get_item_use_callback(self, idx: int, item_type: int):
         async def __callback(interaction: discord.Interaction):
-            print("I am activating")
+            print("get_item_use_callback")
             temp = self.pl.weapon if item_type == 0 else self.pl.equipment[item_type - 1]
             slot_from = self.pl.items[idx]
             
@@ -511,6 +546,7 @@ class Wardrobe(discord.ui.LayoutView):
 
     def get_item_switch_callback(self, fwd: bool):
         async def __callback(interaction: discord.Interaction):
+            print("get_item_switch_callback")
             inventory_array = [idx for idx, i in enumerate(self.pl.items) if isinstance(i, (player.Armor or player.Weapon))]
             if fwd and (self.screen_offset + 1) * 5 > len(inventory_array):
                 self.screen_offset += 1

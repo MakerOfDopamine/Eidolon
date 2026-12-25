@@ -10,8 +10,26 @@ from items import *
 
 def get_equip_format(it: Weapon | Armor):
     # TODO make this more creative
+    prefixes = [
+        "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", 
+        "Blazing ", "Frosted ", "Demonic ", "Angelic ", "Superior ", "Forceful ", "Keen ", "Fortunate "
+    ]
+    
+    flavors = [
+        "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", 
+        "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", 
+        "Stormtouched ", "Earthy ", "Tidal ", "Crystalline ", "Spectral ",
+        "Hollowed ", "Full ", "Stuffed ", "Suspicious ", "Gilded ",
+        "Overpriced ", "Speedy ", "Chained ", "Excitable ", "Bloodthirsty "
+    ]
+    
+    weapon_types = [
+        "Sword ", "Halberd ", "Spear ", "Axe ", "Knife ",
+        "Dagger ", "Scimitar ", "Polearm ", "Claymore ", "Stiletto "
+    ]
+    
     if isinstance(it, Weapon):
-        return f"Sword LV. {it.level}"
+        return f"{random.choice(prefixes)}{random.choice(flavors)}{random.choice(flavors)}{random.choice(weapon_types)}LV. {it.level}"
     else:
         return f"{["wtf", "Helmet", "Chestplate", "Leggings", "Boots"][it.type]} LV. {it.level}"
     
@@ -250,6 +268,10 @@ class Player:
                 base_mhp += i.bonuses_base["health"]
         
         return base_mhp
+
+    def heal(self) -> int:
+        self.hp = self.max_hp()
+        return self.hp
     
     @classmethod
     def fix(cls, d):
@@ -277,7 +299,7 @@ class Player:
             version=d["version"],
             equipment=[None if i is None else Armor.from_dict(i) for i in d["equipment"]],
             weapon=(None if d["weapon"] is None else Weapon.from_dict(d["weapon"])),
-            items=[None if i is None else Player.fix(i) for i in d["items"]],
+            items=[Player.fix(i) for i in d["items"] if i is not None],
             campaigns=[Campaign.from_dict(i) for i in d["campaigns"]],
             new=False
         )
@@ -313,6 +335,7 @@ class Dungeon:
         # also me when i have to Any
         self.position: list[list[Any]] = [[None for _ in range(5)] for _ in range(5)]
         self.player = pl
+        self.player.heal()
         self.player_pos = (4, 0)
         self.SIZE = 5
         self.floor = 1
@@ -341,7 +364,7 @@ class Dungeon:
                 else:
                     self.position[i][j] = "."
 
-        self.position[self.SIZE - 1][0] = "." # the player shouldn't spawn on a blokc or an enemy
+        self.position[self.SIZE - 1][0] = "." # the player shouldn't spawn on a block or an enemy
         self.position[0][self.SIZE - 1] = "*"
         
         # Pathfind the thing to make sure the dungeon isn't fucking impossible
@@ -363,7 +386,7 @@ class Dungeon:
         if not self.path[0][self.SIZE - 1]:
             self.generate_position()
     
-    def move(self, d: int = 0) -> tuple[Dungeon, str]:
+    def move(self, d: int = 0) -> tuple[Dungeon, str, Any]:
         def inside(x, y):
             return -1 < x < self.SIZE and -1 < y < self.SIZE
         
@@ -379,10 +402,10 @@ class Dungeon:
                     self.player_pos = (self.SIZE - 1, 0)
                     if self.floor == 3:
                         print("TODO exit gracefully")
-                        return self, "You finished the dungeon!"
+                        return self, "You finished the dungeon!", None
                     self.floor += 1
                     self.generate_position()
-                    return self, "You went up a floor!"
+                    return self, "You went up a floor!", None
                 elif sq_to_move == "#":
                     self.notice = "You can't walk into a wall!"
             elif isinstance(sq_to_move, (Item, Weapon, Armor)):
@@ -391,32 +414,36 @@ class Dungeon:
                         if isinstance(i, Item) and i.name == sq_to_move.name:
                             i.more(sq_to_move.count)
                             self.position[new_x][new_y] = "."
-                            return self, self.notice
+                            return self, self.notice, sq_to_move
                     if len(self.player.items) < 32:
                         self.player.items.append(sq_to_move)
                         self.position[new_x][new_y] = "."
+                        return self, self.notice, sq_to_move
                     else:
                         self.notice = f"The {sq_to_move.name} you just picked up was voided because your inventory was full!"
                         self.position[new_x][new_y] = "."
+                        return self, self.notice, None
                 else:
                     if len(self.player.items) < 32:
                         self.player.items.append(sq_to_move)
                         self.position[new_x][new_y] = "."
+                        return self, self.notice, sq_to_move
                     else:
                         self.notice = f"The {"weapon" if isinstance(sq_to_move, Weapon) else "armor"} you just picked up was voided because your inventory was full!"
                         self.position[new_x][new_y] = "."
+                        return self, self.notice, None
             elif isinstance(sq_to_move, Enemy):
                 end_hp = sq_to_move.fight(self.player)
                 
-                if end_hp is None: return self, "Invalid fight"
+                if end_hp is None: return self, "Invalid fight", None
                 else:
                     if end_hp < 0:
                         self.notice = "You died!"
-                        return self, self.notice
+                        return self, self.notice, None
                     else:
                         self.player.hp = end_hp
                         self.position[new_x][new_y] = "."
         else:
             self.notice = "You can't walk outside the map!"
                 
-        return self, self.notice
+        return self, self.notice, None
