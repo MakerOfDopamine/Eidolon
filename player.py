@@ -37,13 +37,16 @@ def get_equip_format(it: Weapon | Armor):
 class Armor:
     level: int
     type: int
+    name: str
     bonuses_base: dict[str, int] = field(default_factory=dict)
     bonuses_extra: list[tuple[str, int | float]] = field(default_factory=list)
     new: bool = True
     
     def __post_init__(self) -> None:
+        if self.name == "":
+            self.name = get_equip_format(self)
+        
         if self.new:
-            
             self.bonuses_base = {
                 "defense": 0,
                 "health": 0
@@ -60,6 +63,7 @@ class Armor:
         return cls(
             level=int(d["level"]),
             type=int(d["type"]),
+            name=d["name"] if "name" in d else "Unnamed Armor",
             bonuses_base=d["bonuses_base"],
             bonuses_extra=d["bonuses_extra"],
             new=False 
@@ -367,7 +371,7 @@ class Dungeon:
                         case 1:
                             self.position[i][j] = ITEMS_GLOBAL[random.choice([i for i in ITEMS_GLOBAL])].amount(random.randint(1, math.floor(math.sqrt(self.player.level))))
                         case 2:
-                            self.position[i][j] = Armor(max(self.player.level + random.randint(-2, 2), 1), random.randint(1, 4))
+                            self.position[i][j] = Armor(max(self.player.level + random.randint(-2, 2), 1), random.randint(1, 4), "")
                         case 3:
                             self.position[i][j] = Weapon(max(self.player.level + random.randint(-2, 2), 1), "")
                 elif tile < 0.25:

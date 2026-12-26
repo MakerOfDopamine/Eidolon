@@ -101,7 +101,7 @@ def _random_equipment(player: player.Player) -> player.Armor | player.Weapon:
     
     if equip_type == "Weapon":
         return Weapon(1, "")
-    return Armor(1, equip_type_no)
+    return Armor(1, equip_type_no, "")
 
 # TODO make campaigns not balanced like ass
 def random_campaign(pl: player.Player, scale: int = 1, length: float = 1.0) -> player.Campaign:

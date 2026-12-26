@@ -86,8 +86,10 @@ class Camp(discord.ui.LayoutView):
         return interaction.user.id == self.owner
     
 class InventoryRow(discord.ui.LayoutView):
-    def __init__(self, *, pl: player.Player, idx_start: int = 0) -> None:
+    def __init__(self, *, owner: int, pl: player.Player, idx_start: int = 0) -> None:
         super().__init__(timeout=120)
+        self.owner = owner
+        self.player = pl
         
         text_string = []
 
@@ -95,20 +97,32 @@ class InventoryRow(discord.ui.LayoutView):
             if isinstance(i, player.Item):
                 text_string.append(f":package: {i.count}x {i.name}")
             elif isinstance(i, (player.Weapon, player.Armor)):
-                # TODO make these names better
-                text_string.append(player.get_equip_format(i))
+                text_string.append(f"{":crossed_swords:" if isinstance(i, player.Weapon) else [":question:", ":helmet_with_cross:", ":safety_vest:", ":jeans:", ":athletic_shoe:"][i.type]} {i.name}")
             elif i is None:
                 text_string.append(":black_large_square: Empty")
             else:
-                print("wtf")
+                print("broken item")
                 print(i)
                 text_string.append(":question: Broken item")
             
+        back = discord.ui.Button(label="Back")
+        back.callback = self.get_back_callback()
+    
         self.add_item(discord.ui.Container(
             discord.ui.TextDisplay(
                 f"## Your inventory, row {idx_start//8+1}\n\n{"\n".join(text_string)}"
             )
         ))
+        self.add_item(discord.ui.ActionRow(back))
+    
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return self.owner == interaction.user.id
+    
+    def get_back_callback(self):
+        async def __callback(interaction: discord.Interaction):
+            await interaction.response.send_message(view=Inventory(self.owner, self.player))
+        
+        return __callback
 
 class Inventory(discord.ui.LayoutView):
     def __init__(self, owner: int, pl: player.Player):
@@ -165,7 +179,7 @@ class Inventory(discord.ui.LayoutView):
             p = await profile(interaction)
             
             if p is not None:
-                return await interaction.response.send_message(view=InventoryRow(pl=p[2], idx_start=row_number*8))
+                return await interaction.response.send_message(view=InventoryRow(owner=self.owner, pl=p[2], idx_start=row_number*8))
         
         return __callback
 
@@ -249,7 +263,7 @@ class ItemInspect(discord.ui.LayoutView):
                             if new_player.items[idx] is None:
                                 new_player.items.pop(idx)
                             save(p[0], new_player)
-                            await interaction.response.send_message(f"Used {item.name}.", )
+                            await interaction.response.send_message(f"Used {item.name}.")
         
         return __callback
 
