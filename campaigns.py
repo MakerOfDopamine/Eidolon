@@ -32,16 +32,16 @@ def _format_campaign_reward_entry(re: dict[str, float | str | player.Item | play
 def _format_campaign_short(c: player.Campaign, short: bool = False) -> str:
     if c.start_time is not None:
         return (
-            f"Started <t:{int(c.start_time)}:R>, finishing <t:{int(c.start_time + 3600 * c.duration)}:R>\n" +
-            ("" if short else f"{_format_campaign_reward_entry(c.rewards[0])}\n") +
+            f"Started <t:{int(c.start_time)}:R>, finishing <t:{int(c.start_time + 3600 * c.duration)}:R>" +
+            ("" if short else f"\n{_format_campaign_reward_entry(c.rewards[0])}\n") +
             ("" if short else f"{_format_campaign_reward_entry(c.rewards[1])}\n") +
             ("" if short else f"{_format_campaign_reward_entry(c.rewards[2])}")
         )
     else:
         # TODO make this work with more than 3 campaign rewards
         return (
-            f"Not started yet\n" +
-            ("" if short else f"{_format_campaign_reward_entry(c.rewards[0])}\n") +
+            f"Not started yet" +
+            ("" if short else f"\n{_format_campaign_reward_entry(c.rewards[0])}\n") +
             ("" if short else f"{_format_campaign_reward_entry(c.rewards[1])}\n") +
             ("" if short else f"{_format_campaign_reward_entry(c.rewards[2])}")
         )

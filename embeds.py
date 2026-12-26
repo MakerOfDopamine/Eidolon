@@ -6,6 +6,16 @@ from items import ITEMS_GLOBAL, DESCRIPTIONS, ITEM_FLAGS, ITEM_USE
 from campaigns import _format_campaign_slot, _format_campaign_short
 from database import *
 
+def format_bar(cur: int, mx: int):
+    PROGRESS = " ▏▎▍▌▋▊▉"
+    length = 10 + math.floor(math.log10(max(mx, 1) / 100))
+
+    proportion = cur / mx * length
+    wh, fr = int(proportion), math.floor((proportion % 1) * 8)
+
+    healthbar_str = "█" * wh + (PROGRESS[fr] if fr else "") + " " * max(0, length - wh - (1 if fr else 0))
+    return f"{cur} / {mx} |" + healthbar_str + "|"
+
 class BasicMessage(discord.Embed):
     def __init__(self, title: str = "Placeholder text", description: str = "If you see this I left an uninitialized value somewhere"):
         super().__init__(title=title, description=description, color=discord.Color.purple())
@@ -41,13 +51,19 @@ Your current statuses are listed below.
 [Will be filled out later]
 """
 
-class Status(discord.Embed):
-    def __init__(self, player: player.Player, title: str = "Your stats", description: str = f"{STATUS_STRING}"):
-        super().__init__(title=title, description=description, color=discord.Color.green())
+class Status(discord.ui.LayoutView):
+    def __init__(self, player: player.Player):
+        super().__init__(timeout=120)
         
-        self.title = title
-
-        self.add_field(name="Gold", value=player.gold)
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(
+                f"@{player.name}\n"
+                f"Health: {format_bar(player.hp, player.max_hp())}\n"
+                f"EXP: {format_bar(player.xp, 7 if player.level == 1 else player.level * 3 + 3)}\n"
+                f"Pending Campaigns:\n"
+                f"{_format_campaign_slot(player, True)}"
+            )
+        ))
 
 class Camp(discord.ui.LayoutView):
     def __init__(self, owner: int, player: player.Player):
@@ -68,18 +84,6 @@ class Camp(discord.ui.LayoutView):
         
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.owner
-                
-    '''
-    @discord.ui.button(label="Go", style=discord.ButtonStyle.green)
-    async def go(self, inter: discord.Interaction, button: discord.ui.Button):
-        button.disabled = True
-        await inter.response.edit_message(content="Going!", view=self)
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.red)
-    async def cancel(self, inter: discord.Interaction, button: discord.ui.Button):
-        await inter.response.send_message("Cancelled", ephemeral=True)
-        self.stop()
-    '''
     
 class InventoryRow(discord.ui.LayoutView):
     def __init__(self, *, pl: player.Player, idx_start: int = 0) -> None:
@@ -304,15 +308,7 @@ class Dungeon(discord.ui.LayoutView):
         return interaction.user.id == self.owner
     
     def get_healthbar(self):
-        PROGRESS = " ▏▎▍▌▋▊▉"
-        max_hp = self.pl.max_hp()
-        length = 10 + math.floor(math.log10(max(max_hp, 1) / 100))
-        
-        proportion = self.pl.hp / max_hp * length
-        wh, fr = int(proportion), math.floor((proportion % 1) * 8)
-        
-        healthbar_str = "█" * wh + (PROGRESS[fr] if fr else "") + " " * max(0, length - wh - (1 if fr else 0))
-        return f"HP: {self.pl.hp} / {max_hp} |" + healthbar_str + "|"
+        return f"HP: {format_bar(self.pl.hp, self.pl.max_hp())}"
 
     def get_prediction(self, en: player.Enemy):
         prediction = en.fight(self.pl)
@@ -356,7 +352,7 @@ class Dungeon(discord.ui.LayoutView):
                         elif isinstance(self.dungeon.position[i-1][j-1], player.Enemy):
                             dungeon_str += ":zombie:"
                         else:
-                            print("unknown item", self.dungeon.position[i-1][j-1])
+                            print("unknown item", self.dungeon.position[i-1][j-1], "at", i, j)
                             dungeon_str += ":question:"
                     else: dungeon_str += ":brown_square:"
             else:
@@ -405,9 +401,10 @@ class Dungeon(discord.ui.LayoutView):
     def get_move_callback(self, direction: int):
         async def __callback(interaction: discord.Interaction):
             if not self.finished:
-                new, notice, pickup = self.dungeon.move(direction)
+                new, notice, pickup, npl = self.dungeon.move(self.pl, direction)
                 
                 self.dungeon = new
+                self.pl = npl
                 self.facing = direction
                 self.latest_notice = notice
                 if isinstance(pickup, (player.Item, player.Armor, player.Weapon)):

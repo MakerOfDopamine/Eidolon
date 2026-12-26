@@ -24,7 +24,7 @@ async def status(interaction: discord.Interaction):
     value = await database.profile(interaction)
     
     if value is not None:
-        await interaction.response.send_message(embed=embeds.Status(value[2]))
+        await interaction.response.send_message(view=embeds.Status(value[2]))
 
 async def create_profile(interaction: discord.Interaction):
     global db

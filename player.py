@@ -271,6 +271,15 @@ class Player:
         self.hp = self.max_hp()
         return self.hp
     
+    def add_exp(self, amount: int) -> Player:
+        self.xp += amount
+        self.level = max(1, 1 + math.floor(-3/2 + math.sqrt(max(0, self.xp - 3/4))))
+        return self
+    
+    def get_next_level_up(self) -> int:
+        next_level_up = (self.level) ** 2 + 3 * (self.level) + 3 - self.xp
+        return next_level_up 
+    
     @classmethod
     def fix(cls, d):
         if "count" in d:
@@ -287,12 +296,16 @@ class Player:
     def from_dict(cls, d):
         if "version" not in d:
             d["version"] = "v1"
+        if d["version"] == "v1":
+            d["xp"] = 0
+            d["version"] = "v2"
             
         return cls(
             name=d["name"],
             pid=int(d["pid"]),
             hp=int(d["hp"]),
             gold=int(d["gold"]),
+            xp=d["xp"],
             level=d["level"],
             version=d["version"],
             equipment=[None if i is None else Armor.from_dict(i) for i in d["equipment"]],
@@ -329,10 +342,11 @@ class Enemy:
         return hp_a - turns_pl_win * (self.attack - def_pl)
         
 class Dungeon:
-    def __init__(self, pl: Player) -> None:
+    def __init__(self, pl: Player, level: int = 1) -> None:
         # TODO make the dungeon better
         # also me when i have to Any
         self.position: list[list[Any]] = [[None for _ in range(5)] for _ in range(5)]
+        self.level = level
         self.player = pl
         self.player.heal()
         self.player_pos = (4, 0)
@@ -385,7 +399,7 @@ class Dungeon:
         if not self.path[0][self.SIZE - 1]:
             self.generate_position()
     
-    def move(self, d: int = 0) -> tuple[Dungeon, str, Any]:
+    def move(self, pl: Player, d: int = 0) -> tuple[Dungeon, str, Any, Player]:
         def inside(x, y):
             return -1 < x < self.SIZE and -1 < y < self.SIZE
         
@@ -401,10 +415,10 @@ class Dungeon:
                     self.player_pos = (self.SIZE - 1, 0)
                     if self.floor == 3:
                         print("TODO exit gracefully")
-                        return self, "You finished the dungeon!", None
+                        return self, "You finished the dungeon!", None, pl
                     self.floor += 1
                     self.generate_position()
-                    return self, "You went up a floor!", None
+                    return self, "You went up a floor!", None, pl
                 elif sq_to_move == "#":
                     self.notice = "You can't walk into a wall!"
             elif isinstance(sq_to_move, (Item, Weapon, Armor)):
@@ -413,36 +427,44 @@ class Dungeon:
                         if isinstance(i, Item) and i.name == sq_to_move.name:
                             i.more(sq_to_move.count)
                             self.position[new_x][new_y] = "."
-                            return self, self.notice, sq_to_move
+                            return self, self.notice, sq_to_move, pl
                     if len(self.player.items) < 32:
                         self.player.items.append(sq_to_move)
                         self.position[new_x][new_y] = "."
-                        return self, self.notice, sq_to_move
+                        return self, self.notice, sq_to_move, pl
                     else:
                         self.notice = f"The {sq_to_move.name} you just picked up was voided because your inventory was full!"
                         self.position[new_x][new_y] = "."
-                        return self, self.notice, None
+                        return self, self.notice, None, pl
                 else:
                     if len(self.player.items) < 32:
                         self.player.items.append(sq_to_move)
                         self.position[new_x][new_y] = "."
-                        return self, self.notice, sq_to_move
+                        return self, self.notice, sq_to_move, pl
                     else:
                         self.notice = f"The {"weapon" if isinstance(sq_to_move, Weapon) else "armor"} you just picked up was voided because your inventory was full!"
                         self.position[new_x][new_y] = "."
-                        return self, self.notice, None
+                        return self, self.notice, None, pl
             elif isinstance(sq_to_move, Enemy):
                 end_hp = sq_to_move.fight(self.player)
                 
-                if end_hp is None: return self, "Invalid fight", None
+                if end_hp is None: return self, "Invalid fight", None, pl
                 else:
                     if end_hp < 0:
                         self.notice = "You died!"
-                        return self, self.notice, None
+                        return self, self.notice, None, pl
                     else:
+                        exp_to_add = round((10 if end_hp < self.player.max_hp() else 5) * _random(0.75, 1.5) * math.sqrt(self.level))
+                        starting_level = self.player.level
+                        self.player = self.player.add_exp(exp_to_add)
                         self.player.hp = end_hp
+                        if self.player.level > starting_level:
+                            self.notice = f"You gained {exp_to_add} exp! You levelled up from {starting_level} -> {self.player.level}! (Fully healed)"
+                            self.player.hp = self.player.max_hp()
+                        else:
+                            self.notice = f"You gained {exp_to_add} exp!"
                         self.position[new_x][new_y] = "."
         else:
             self.notice = "You can't walk outside the map!"
                 
-        return self, self.notice, None
+        return self, self.notice, None, pl
